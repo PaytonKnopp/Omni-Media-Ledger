@@ -2196,3 +2196,11 @@ Tiers: The Shining (`m02`) moved from Silver to Gold. Owned: added The Epic of G
 Paperback); Dark (`t08`) changed from Blu-ray to Box Set. Ratings, boosts and the watchlist did not
 change. The export still carried the same three ids that are not corpus titles (`t144`, `m160`,
 `b168`); `--drop-unknown` left them out, as in the previous refresh.
+
+**2026-11-30.** Refreshed `data/pk-sample.js` from a newer profile export with `scripts/update-pk-sample.js`.
+Owned: added Songs of a Dead Dreamer and Grimscribe (`b2025`, Paperback) and The Great God Pan (`b480`,
+Paperback); The Scary Tapes: An Anthology (`b2022`) is no longer in the export, so it left the sample.
+Tiers, ratings, boosts and the watchlist did not change. The export still carried `t144` (now `m2035`),
+`m160` and `b168`; `m160` and `b168` were left out with `--drop-unknown` as before, but `t144` was mapped to
+`m2035` (keeping its Blu-ray format) before running the script, since dropping it would have removed Peaky
+Blinders: The Immortal Man from the sample.
