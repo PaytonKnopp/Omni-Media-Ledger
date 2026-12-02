@@ -220,7 +220,7 @@ const DONE_VERB={movie:'Watched',tv:'Watched',game:'Played',book:'Read'};
 function doneVerb(it){return DONE_VERB[it&&it.kind]||'Completed';}
 
 /* ===================== STATE & HELPERS ===================== */
-const state={view:'controller',q:'',types:[],struct:'all',plats:[],minGoat:0,minMyRating:0,ratedOnly:false,unratedOnly:false,genres:[],genresExclude:[],ownedOnly:false,notOwnedOnly:false,doneOnly:false,notDoneOnly:false,franchiseOnly:false,standaloneOnly:false,limit:100,idx:{snd:0,ref:0,ch:0,emo:0,awe:0,cozy:0,perf:0,icon:0,scary:0,real:0,reality:0,shock:0,sci:0,funny:0,hist:0,vibe2:0,crit:0,aud:0,tech:0,dread:0,myst:0,warmth:0,comedy:0,beauty:0,runtime:0},ratings:[],tierFilter:[],tierFilterExclude:[],yearMin:null,yearMax:null,combine:false,sort:'overall',creatorTab:'directors',creatorSearch:'',creatorLedgerOnly:false,creatorOwnedOnly:false,goatType:'all',goatTierFilter:'all',goatSort:'match',goatDeclaredQ:'',portraitScope:'all',collSearchQ:'',collSort:'az',wlFilter:'todo',wlType:'all',wlSort:'added',wlSearchQ:'',creatorSearchScope:'all',creatorSort:'works'};
+const state={view:'controller',q:'',types:[],struct:'all',plats:[],minGoat:0,minMyRating:0,ratedOnly:false,unratedOnly:false,genres:[],genresExclude:[],ownedOnly:false,notOwnedOnly:false,doneOnly:false,notDoneOnly:false,franchiseOnly:false,standaloneOnly:false,limit:100,idx:{snd:0,ref:0,ch:0,emo:0,awe:0,cozy:0,perf:0,icon:0,scary:0,real:0,reality:0,shock:0,sci:0,funny:0,hist:0,vibe2:0,crit:0,aud:0,tech:0,dread:0,myst:0,warmth:0,comedy:0,beauty:0,runtime:0},ratings:[],tierFilter:[],tierFilterExclude:[],yearMin:null,yearMax:null,combine:false,sort:'overall',creatorTab:'directors',creatorSearch:'',creatorCareer:'all',creatorOwn:'all',creatorThen:'none',goatType:'all',goatTierFilter:'all',goatSort:'match',goatDeclaredQ:'',portraitScope:'all',collSearchQ:'',collSort:'az',wlFilter:'todo',wlType:'all',wlSort:'added',wlSearchQ:'',creatorSearchScope:'all',creatorSort:'works'};
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const on=(sel,ev,fn)=>{const el=$(sel);if(el)el.addEventListener(ev,fn);else console.warn('missing element:',sel);};
 // esc/themeColor(+THEME_PALETTE) live in app/cards.js (pure, closure-independent) now.
@@ -3447,8 +3447,9 @@ function stateToParams(){
  if(state.creatorSort&&state.creatorSort!=='works')p.set('crSort',state.creatorSort);
  if(state.creatorTab&&state.creatorTab!=='directors')p.set('crTab',state.creatorTab);
  if(state.creatorSearch)p.set('crQ',state.creatorSearch);
- if(state.creatorLedgerOnly)p.set('crLedger','1');
- if(state.creatorOwnedOnly)p.set('crOwned','1');
+ if(state.creatorCareer&&state.creatorCareer!=='all')p.set('crCareer',state.creatorCareer);
+ if(state.creatorOwn&&state.creatorOwn!=='all')p.set('crOwn',state.creatorOwn);
+ if(state.creatorThen&&state.creatorThen!=='none')p.set('crThen',state.creatorThen);
  if(typeof contMedium!=='undefined'&&contMedium!=='all')p.set('contMed',contMedium);
  if(typeof contSort!=='undefined'&&contSort!=='foryou')p.set('contSort',contSort);
  if(typeof contSearchQ!=='undefined'&&contSearchQ)p.set('contQ',contSearchQ);
@@ -3507,8 +3508,12 @@ function paramsToState(p,s){
   if(p.has('crSort'))s.creatorSort=p.get('crSort');
   if(p.has('crTab'))s.creatorTab=p.get('crTab');
   if(p.has('crQ'))s.creatorSearch=p.get('crQ');
-  if(p.has('crLedger'))s.creatorLedgerOnly=p.get('crLedger')==='1';
-  if(p.has('crOwned'))s.creatorOwnedOnly=p.get('crOwned')==='1';
+  if(p.has('crCareer'))s.creatorCareer=p.get('crCareer');
+  if(p.has('crOwn'))s.creatorOwn=p.get('crOwn');
+  if(p.has('crThen'))s.creatorThen=p.get('crThen');
+  // Links from before the Collection facet carried two checkboxes; map them onto it.
+  if(!p.has('crOwn')&&p.get('crOwned')==='1')s.creatorOwn='some';
+  else if(!p.has('crOwn')&&p.get('crLedger')==='1')s.creatorOwn='ledger';
   if(p.has('contMed')&&typeof contMedium!=='undefined')contMedium=p.get('contMed');
   if(p.has('contSort')&&typeof contSort!=='undefined')contSort=p.get('contSort');
   if(p.has('contQ')&&typeof contSearchQ!=='undefined')contSearchQ=p.get('contQ');
@@ -3659,8 +3664,6 @@ function applyStateToStaticControls(){
  var crSortSel=$('#creatorSortSel');if(crSortSel)crSortSel.value=state.creatorSort;
  $$('#creatorSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===state.creatorTab);});
  var crQEl=$('#creatorSearch');if(crQEl)crQEl.value=state.creatorSearch;
- var crLedgerEl=$('#creatorLedgerOnly');if(crLedgerEl)crLedgerEl.checked=state.creatorLedgerOnly;
- var crOwnedEl=$('#creatorOwnedOnly');if(crOwnedEl)crOwnedEl.checked=state.creatorOwnedOnly;
  if(typeof contMedium!=='undefined'){$$('.contMedBtn').forEach(function(b){b.classList.toggle('on',b.dataset.med===contMedium);});}
  if(typeof contSort!=='undefined'){$$('.contSortBtn').forEach(function(b){b.classList.toggle('on',b.dataset.sort===contSort);});}
  if(typeof contSearchQ!=='undefined'){var contQEl=$('#contSearch');if(contQEl)contQEl.value=contSearchQ;}
@@ -4117,10 +4120,15 @@ document.addEventListener('click',function(e){
 on('#creatorSeg','click',e=>{const b=e.target.closest('button');if(!b)return;state.creatorTab=b.dataset.tab;state.creatorSearch='';var cs=$('#creatorSearch');if(cs)cs.value='';renderCreators(state,ALL,$,$$);scheduleURLSync();});
 on('#creatorSearch','input',e=>{state.creatorSearch=e.target.value;renderCreators(state,ALL,$,$$);scheduleURLSync();});
 on('#creatorSearchScope','click',e=>{const b=e.target.closest('button');if(!b)return;state.creatorSearchScope=b.dataset.scope;$$('#creatorSearchScope button').forEach(x=>x.classList.toggle('on',x===b));renderCreators(state,ALL,$,$$);scheduleURLSync();});
-on('#creatorSortSel','change',e=>{state.creatorSort=e.target.value;renderCreators(state,ALL,$,$$);scheduleURLSync();});
-on('#creatorLedgerOnly','change',e=>{state.creatorLedgerOnly=e.target.checked;renderCreators(state,ALL,$,$$);scheduleURLSync();});
-on('#creatorOwnedOnly','change',e=>{state.creatorOwnedOnly=e.target.checked;renderCreators(state,ALL,$,$$);scheduleURLSync();});
-on('#creatorGrid','click',e=>{if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(f)f.classList.toggle('flipped');});
+// Creator Archives filters stack: Career AND Collection narrow the grid, then Sort + "then" order it.
+function rerenderCreators(){renderCreators(state,ALL,$,$$);scheduleURLSync();}
+on('#creatorSortSel','change',e=>{state.creatorSort=e.target.value;if(state.creatorThen===state.creatorSort)state.creatorThen='none';rerenderCreators();});
+on('#creatorThenSel','change',e=>{state.creatorThen=e.target.value;rerenderCreators();});
+on('#creatorCareerSeg','click',e=>{const b=e.target.closest('button[data-career]');if(!b)return;state.creatorCareer=b.dataset.career;rerenderCreators();});
+on('#creatorOwnSel','change',e=>{state.creatorOwn=e.target.value;rerenderCreators();});
+function resetCreatorFilters(){state.creatorCareer='all';state.creatorOwn='all';state.creatorSort='works';state.creatorThen='none';rerenderCreators();}
+on('#creatorReset','click',resetCreatorFilters);
+on('#creatorGrid','click',e=>{if(e.target.closest('.creatorResetInline')){resetCreatorFilters();return;}if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(f)f.classList.toggle('flipped');});
 on('#creatorGrid','keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(!f)return;e.preventDefault();f.classList.toggle('flipped');});
 on('#collSeg','click',e=>{const b=e.target.closest('button');if(!b)return;state.collSeg=b.dataset.cs;$$('#collSeg button').forEach(x=>x.classList.toggle('on',x===b));renderCollection();if(state.collGroup==='series')renderCollectionSeries();if(state.collShelf)renderCollectionShelf();if(state.collUpgrade)renderUpgradeAudit();});
 let collSearchT=null;
