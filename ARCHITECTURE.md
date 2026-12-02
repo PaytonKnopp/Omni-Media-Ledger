@@ -30,7 +30,7 @@ app/creators.js      VIEW 5 · Pan-Creator Archives (worksFor/creatorCard/sortCr
                       facets (Career: working today / in their prime / legacy, read from each
                       creator's activeEras and curated peakEra; You: Gold / tried / untried /
                       owned / complete; Match: the creator's GOAT Match, the mean of their top
-                      three works, at 80/85/90+) then a primary sort (Best Overall by default,
+                      three works, a slider from Any to 100) then a primary sort (Best Overall by default,
                       the mean overall score of the top three works, as in the Controller)
                       plus a "then by" tie-break; anything still tied falls through GOAT
                       Match, Best Overall, most works, A–Z. An All tab shows all three

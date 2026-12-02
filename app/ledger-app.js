@@ -4153,7 +4153,7 @@ on('#creatorSearchScope','click',e=>{const b=e.target.closest('button');if(!b)re
 // Creator Archives filters stack: Career AND You AND Match narrow the grid, then Sort + "then" order it.
 function rerenderCreators(){renderCreators(state,ALL,$,$$);scheduleURLSync();}
 on('#creatorSortSel','change',e=>{state.creatorSort=e.target.value;if(state.creatorThen===state.creatorSort)state.creatorThen='none';rerenderCreators();});
-on('#creatorMatchSeg','click',e=>{const b=e.target.closest('button[data-match]');if(!b)return;state.creatorMatch=b.dataset.match;rerenderCreators();});
+on('#creatorMatchRange','input',e=>{const v=creatorMatchMin(e.target.value);state.creatorMatch=v?String(v):'all';rerenderCreators();});
 on('#creatorThenSel','change',e=>{state.creatorThen=e.target.value;rerenderCreators();});
 on('#creatorCareerSeg','click',e=>{const b=e.target.closest('button[data-career]');if(!b)return;state.creatorCareer=b.dataset.career;rerenderCreators();});
 on('#creatorOwnSel','change',e=>{state.creatorOwn=e.target.value;rerenderCreators();});
@@ -4854,7 +4854,7 @@ function handleProfileEditClick(btn){
    No longer surfaced in the header (it fell too far behind real changes to be worth showing), but
    kept here as the project's own record. Bump APP_VERSION and add a CHANGELOG entry whenever a
    change is worth remembering; cosmetic tweaks don't need a bump. */
-const APP_VERSION='1.55.0';
+const APP_VERSION='1.55.1';
 // CHANGELOG (the in-app version history) lives in data/changelog.js.
 
 /* ===== Suggestion box: shared Supabase table, visible to everyone =====

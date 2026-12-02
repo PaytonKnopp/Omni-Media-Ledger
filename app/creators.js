@@ -270,15 +270,18 @@ const CREATOR_CAREER={
  prime:function(s){return s.career==='prime';},
  legacy:function(s){return s.career==='legacy';}
 };
-// Match filter: the creator's GOAT Match (the card's headline number) at or above a threshold.
-const CREATOR_MATCH={all:0,'80':80,'85':85,'90':90};
-function creatorMatchTest(k){var t=CREATOR_MATCH[k]||0;return function(s){return !t||s.gm>=t;};}
+// Match filter: a slider for the creator's GOAT Match at or above a threshold. Its far left (50)
+// reads as Any: almost every creator sits between 50 and 100, so the track spends its length there.
+// State and the URL hold the threshold as a number ('all' when off; old 80/85/90 links still read).
+const CREATOR_MATCH_FLOOR=50;
+function creatorMatchMin(v){var n=parseInt(v,10);return n>CREATOR_MATCH_FLOOR&&n<=100?n:0;}
+function creatorMatchTest(k){var t=creatorMatchMin(k);return function(s){return !t||s.gm>=t;};}
 function creatorFacets(state){
  // Unknown values (a hand-edited or stale URL) read as "all" rather than hiding every card.
  var own=hasKey(CREATOR_COLLECTION_ALIASES,state.creatorOwn)?CREATOR_COLLECTION_ALIASES[state.creatorOwn]:state.creatorOwn;
  return {career:hasKey(CREATOR_CAREER,state.creatorCareer)?state.creatorCareer:'all',
   own:hasKey(CREATOR_COLLECTION,own)?own:'all',
-  match:hasKey(CREATOR_MATCH,state.creatorMatch)?state.creatorMatch:'all'};
+  match:creatorMatchMin(state.creatorMatch)?String(creatorMatchMin(state.creatorMatch)):'all'};
 }
 function filterCreatorPairs(pairs,state,ALL,skip){
  var f=creatorFacets(state);
@@ -303,13 +306,17 @@ function paintCreatorControls(state,pool,ALL,$,$$){
   b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
   var c=b.querySelector('.crN');if(c&&hasKey(CREATOR_CAREER,k))c.textContent=careerPool.filter(CREATOR_CAREER[k]).length;
  });
- var matchPool=statsOf('match');
- $$('#creatorMatchSeg button').forEach(function(b){
-  var k=b.dataset.match,on=k===f.match;
-  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
-  var c=b.querySelector('.crN');if(c&&hasKey(CREATOR_MATCH,k))c.textContent=matchPool.filter(creatorMatchTest(k)).length;
- });
- var ml=$('#creatorMatchLbl');if(ml)ml.textContent=matchWordC();
+ // The Match slider: its value, a filled track up to the thumb, and how many creators it leaves.
+ var m=creatorMatchMin(f.match),rng=$('#creatorMatchRange');
+ if(rng){
+  if(+rng.value!==(m||CREATOR_MATCH_FLOOR))rng.value=m||CREATOR_MATCH_FLOOR;
+  var pct=((m||CREATOR_MATCH_FLOOR)-CREATOR_MATCH_FLOOR)/(100-CREATOR_MATCH_FLOOR)*100;
+  rng.style.background='linear-gradient(90deg,#fbbf24 0%,#fbbf24 '+pct+'%,var(--range-track) '+pct+'%)';
+  rng.setAttribute('aria-valuetext',m?m+' or higher':'Any');
+ }
+ var mv=$('#creatorMatchV');if(mv)mv.textContent=m?m+'+':'Any';
+ var mn=$('#creatorMatchN');if(mn){var mc=statsOf('match').filter(creatorMatchTest(f.match)).length;mn.textContent='\u00b7 '+mc+' '+(mc===1?'creator':'creators');}
+ var ml=$('#creatorMatchLbl');if(ml)ml.textContent=(creatorPersonal()?'\ud83c\udfaf GOAT Match':'Score')+' \u2265';
  var ownSel=$('#creatorOwnSel');
  if(ownSel){
   var ownPool=statsOf('own');
@@ -325,7 +332,7 @@ function paintCreatorControls(state,pool,ALL,$,$$){
   // names what it falls through to (GOAT Match, or Best Overall when GOAT Match is the primary).
   Array.from(then.options).forEach(function(o){
    o.disabled=o.value!=='none'&&o.value===sortKey;
-   if(o.value==='none')o.textContent='Auto ('+(sortKey==='gm'?'Best Overall':'GOAT Match')+')';
+   if(o.value==='none'){o.textContent='Auto ('+(sortKey==='gm'?'Overall':'Match')+')';o.title='Ties fall back to '+(sortKey==='gm'?'Best Overall':'GOAT Match')+', then most works, then A–Z';}
   });
  }
  var rb=$('#creatorReset');if(rb)rb.classList.toggle('hidden',!creatorViewCustomized(state));
