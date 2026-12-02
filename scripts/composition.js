@@ -248,6 +248,11 @@ const REVIEWED_RUNS = [
   { section: 'movies', field: 'physicalMediaFidelity.audioSoundscape', from: 'm1907', to: 'm1977', verdict: 'corrected',
     why: 'Surfaced once m554-m758 was corrected and the trend refitted; 97% under with genres the controls cover (The Hate U Give 64, The Ides of March 68 against ~80 expected).' },
 
+  { section: 'movies', field: 'physicalMediaFidelity.transferFidelity', from: 'm1901', to: 'm1977', verdict: 'corrected',
+    why: 'Surfaced 2026-12-02 when the pantheon filmographies (m2062-m2689) refitted the segmentation: the same batch as the audioSoundscape run above, 97% under with genres and era held fixed. One scale, not the films.' },
+  { section: 'movies', field: 'aestheticBeauty', from: 'm2060', to: 'm2351', verdict: 'corrected',
+    why: 'The pantheon filmographies added 2026-12-02, oldest first: their pre-1960 films were judged for beauty on a stricter scale than the corpus gives classics of the same genre, era and IMDb rating (Hitchcock silents at 40-55). It showed as m1440-m2059 sitting +5.1 high; the low block is the cause.' },
+
   { section: 'movies', field: 'comicIntent', from: 'm1986', to: 'm2027', verdict: 'real',
     why: 'Classic musicals tagged Comedy (Oklahoma!, Easter Parade); light, not primarily comic. 32-42 is right.' },
   { section: 'books', field: 'emotionalWarmth', from: 'b1011', to: 'b1049', verdict: 'real',

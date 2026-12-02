@@ -1228,7 +1228,7 @@ function fingerprintOf(val){
  const i=val.indexOf('::');if(i<0)return null;
  const kind=val.slice(0,i),key=val.slice(i+2);
  if(kind==='id'){const it=byId.get(key);if(!it)return null;return{label:it.title,data:radarAxes.map(function(k){return it[k]||0;})};}
- const works=ALL.filter(x=>x.creator.includes(key));if(!works.length)return null;
+ const works=ALL.filter(x=>creditMatches(x.creator,key));if(!works.length)return null;
  const avg=f=>Math.round(works.reduce((s,x)=>s+f(x),0)/works.length);
  return{label:key+' (avg of '+works.length+')',data:radarAxes.map(function(k){return avg(function(x){return x[k]||0;});})};
 }
@@ -1450,7 +1450,7 @@ function anticipationScore(c){
   }
  });
  // pantheon membership adds pull
- var inPantheon=(directorsPantheon.some(function(d){return lead.indexOf(d.name)>=0;})||gamingAuteurs.some(function(a){return lead.indexOf(a.name)>=0;})||(typeof authorsPantheon!=='undefined'&&authorsPantheon.some(function(a){return lead.indexOf(a.name)>=0;})));
+ var inPantheon=(directorsPantheon.some(function(d){return creditMatches(lead,d.name);})||gamingAuteurs.some(function(a){return creditMatches(lead,a.name);})||(typeof authorsPantheon!=='undefined'&&authorsPantheon.some(function(a){return creditMatches(lead,a.name);})));
  if(inPantheon){pull=Math.max(pull,8);if(!reasons.length)reasons.push(lead+' is in the Creator Archives pantheon');}
  // do you own / love works by this lead already?
  var byLead=ALL.filter(function(x){return x.creator&&lead&&x.creator.indexOf(lead)>=0;});
@@ -4128,8 +4128,25 @@ on('#creatorCareerSeg','click',e=>{const b=e.target.closest('button[data-career]
 on('#creatorOwnSel','change',e=>{state.creatorOwn=e.target.value;rerenderCreators();});
 function resetCreatorFilters(){state.creatorCareer='all';state.creatorOwn='all';state.creatorSort='works';state.creatorThen='none';rerenderCreators();}
 on('#creatorReset','click',resetCreatorFilters);
-on('#creatorGrid','click',e=>{if(e.target.closest('.creatorResetInline')){resetCreatorFilters();return;}if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(f)f.classList.toggle('flipped');});
-on('#creatorGrid','keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(!f)return;e.preventDefault();f.classList.toggle('flipped');});
+on('#creatorGrid','click',e=>{if(e.target.closest('.creatorResetInline')){resetCreatorFilters();return;}const db=e.target.closest('.crDossierBtn');if(db){openCreatorDossier(db.dataset.name,ALL,$);return;}if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(f)f.classList.toggle('flipped');});
+// A button inside a card (Dossier) handles its own Enter/Space as a click; only the card itself flips.
+on('#creatorGrid','keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;if(e.target.closest('.goatJump,button'))return;const f=e.target.closest('.flip');if(!f)return;e.preventDefault();f.classList.toggle('flipped');});
+// Creator dossier: close on the backdrop, the close button, Esc, or any link into the Controller
+// (the document-level .goatJump handler then does the jump); the Order/Show controls re-render it.
+on('#creatorDossier','click',e=>{
+ const el=$('#creatorDossier');
+ if(e.target===el||e.target.closest('#crDosClose')){closeCreatorDossier($);return;}
+ const sb=e.target.closest('#crDosSort button[data-v]');if(sb){crDossierSet('sort',sb.dataset.v);return;}
+ const fb=e.target.closest('#crDosShow button[data-v]');if(fb){crDossierSet('show',fb.dataset.v);return;}
+ if(e.target.closest('.goatJump'))closeCreatorDossier($);
+});
+function crDossierSet(k,v){dossierState[k]=v;const sc=$('#crDosScroll'),top=sc?sc.scrollTop:0;renderCreatorDossier(ALL,$);if(sc)sc.scrollTop=top;const b=$('#crDos'+(k==='sort'?'Sort':'Show')+' button[data-v="'+v+'"]');if(b)b.focus();}
+document.addEventListener('keydown',e=>{
+ const el=$('#creatorDossier');if(!el||el.classList.contains('hidden'))return;
+ if(e.key==='Escape'){e.preventDefault();closeCreatorDossier($);return;}
+ // Keep Tab inside the dialog while it is open.
+ if(e.key==='Tab'){const f=Array.from(el.querySelectorAll('button,[tabindex]:not([tabindex="-1"])')).filter(x=>x.offsetParent!==null);if(!f.length)return;const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+});
 on('#collSeg','click',e=>{const b=e.target.closest('button');if(!b)return;state.collSeg=b.dataset.cs;$$('#collSeg button').forEach(x=>x.classList.toggle('on',x===b));renderCollection();if(state.collGroup==='series')renderCollectionSeries();if(state.collShelf)renderCollectionShelf();if(state.collUpgrade)renderUpgradeAudit();});
 let collSearchT=null;
 on('#collSearch','input',e=>{clearTimeout(collSearchT);const v=e.target.value;collSearchT=setTimeout(()=>{state.collSearchQ=v;renderCollection();if(state.collGroup==='series')renderCollectionSeries();if(state.collShelf)renderCollectionShelf();scheduleURLSync();},120);});
@@ -5503,7 +5520,6 @@ on('#wlRecs','click',e=>{const a=e.target.closest('.wlAdd');if(a){wlToggle(a.dat
 on('#wlClear','click',()=>{if(typeof confirm==='undefined'||confirm('Clear your entire watchlist? This removes Up Next and your Completed history.')){const ids=Object.keys(WL);WL={};wlSave();ids.forEach(refreshDoneUI);afterWatchStateChange(ids[0]||'');renderWatchlist();}});
 on('#wlExport','click',()=>{const items=wlItems().map(x=>{const e=WL[x.id],o={title:x.title,year:x.year,medium:KM[x.kind].label,watched:!!e.watched};if(e.watched&&e.doneAt)o.completedOn=dateInputValue(e.doneAt);if(typeof x.myRating==='number')o.myRating=x.myRating;return o;});
  const blob=new Blob([JSON.stringify(items,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-watchlist.json';a.click();});
-on('#creatorGrid','keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const f=e.target.closest('.flip');if(f){e.preventDefault();f.classList.toggle('flipped');}});
 
 /* ===================== BOOT ===================== */
 // Alphabetical by label -- both Advanced Filters' unpinned list and the pinned main row (which

@@ -2935,6 +2935,67 @@ async function runTabFiltersFlow(browser, file) {
   check('Creator Archives: Reset clears the filters and the sort', crReset.n === crAll.n && !crReset.reset &&
     await page.evaluate(() => document.getElementById('creatorSortSel').value === 'works' && document.getElementById('creatorThenSel').value === 'none'));
 
+  // Creator Archives: a card flips from the keyboard (it once had two Enter handlers that cancelled out).
+  const kbFlip = [];
+  await page.focus('#creatorGrid .flip');
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('Enter');
+    kbFlip.push(await page.evaluate(() => document.querySelector('#creatorGrid .flip').classList.contains('flipped')));
+  }
+  check('Creator Archives: Enter flips a card and Enter flips it back', kbFlip[0] === true && kbFlip[1] === false, kbFlip.join(','));
+
+  // Creator dossier: opens from a card, holds every one of the creator's works (chart dot and list
+  // row each), re-orders and filters, closes on Esc, and a row jumps into the Controller.
+  const dosCard = await page.evaluate(() => {
+    const c = document.querySelector('#creatorGrid .flip');
+    return { name: c.getAttribute('aria-label').replace('Flip card for ', ''), works: +c.querySelector('.text-2xl').textContent,
+      complete: /Complete filmography/.test(c.textContent) };
+  });
+  await page.click('#creatorGrid .flip .crDossierBtn');
+  await settle(page);
+  const dosOpen = await page.evaluate(() => {
+    const d = document.getElementById('creatorDossier');
+    return { open: !d.classList.contains('hidden'), name: (document.getElementById('crDosName') || {}).textContent,
+      dots: d.querySelectorAll('.crDot').length, rows: d.querySelectorAll('.crRow').length, decades: d.querySelectorAll('.crDosList .sticky').length };
+  });
+  check('Creator dossier opens for the card it was asked from', dosOpen.open && dosOpen.name === dosCard.name, dosOpen.name);
+  check('Creator dossier: one chart dot and one row per ledger work, grouped by decade',
+    dosOpen.dots === dosCard.works && dosOpen.rows === dosCard.works && dosOpen.decades > 1, JSON.stringify(dosOpen) + ' vs ' + dosCard.works);
+  check('every Directors Pantheon card says its filmography is complete', dosCard.complete &&
+    await page.evaluate(() => directorsPantheon.every(d => !!d.filmographyChecked)));
+  await page.click('#crDosSort button[data-v="gm"]');
+  await settle(page);
+  const dosRanked = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorDossier .crRow')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10)));
+  check('Creator dossier: Match order ranks rows highest first', dosRanked.length === dosCard.works && dosRanked.every((v, i) => i === 0 || dosRanked[i - 1] >= v));
+  await page.click('#crDosShow button[data-v="owned"]');
+  await settle(page);
+  const dosOwned = await page.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('#creatorDossier .crRow'));
+    const n = +document.querySelector('#crDosShow button[data-v="owned"] .text-slate-500').textContent;
+    return { rows: rows.length, n, allOwned: rows.every(r => /\u25c6/.test(r.textContent)) };
+  });
+  check('Creator dossier: "Owned" shows only owned works, as many as its count says', dosOwned.rows === dosOwned.n && dosOwned.allOwned, JSON.stringify(dosOwned));
+  await page.keyboard.press('Escape');
+  await settle(page);
+  check('Creator dossier closes on Esc and gives the page its scroll back', await page.evaluate(() =>
+    document.getElementById('creatorDossier').classList.contains('hidden') && !document.body.classList.contains('overflow-hidden')));
+
+  // Pantheon aliases: Joel Coen's solo Tragedy of Macbeth belongs on the Joel & Ethan Coen card.
+  await page.fill('#creatorSearch', 'coen');
+  await settle(page);
+  await page.click('#creatorGrid .flip .crDossierBtn');
+  await settle(page);
+  const coenRow = page.locator('#creatorDossier .crRow', { hasText: 'The Tragedy of Macbeth' });
+  check('Creator dossier: the Coens\' card gathers a solo credit through its aliases', await coenRow.count() === 1);
+  await coenRow.click();
+  await settle(page);
+  check('Creator dossier: a row closes the dossier and opens that work in the Controller', await page.evaluate(() =>
+    document.getElementById('creatorDossier').classList.contains('hidden') && document.getElementById('q').value === 'The Tragedy of Macbeth' &&
+    !document.querySelector('main > section[data-sec="controller"]').classList.contains('hidden')));
+  await goto('creators');
+  await page.fill('#creatorSearch', '');
+  await settle(page);
+
   // Reference Matrices: nav search filters brackets, owned-only actually restricts rows.
   await goto('matrix');
   const navBefore = await page.evaluate(() => document.querySelectorAll('#matrixNav a').length);
