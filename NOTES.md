@@ -2196,6 +2196,60 @@ Essential bibliography / Essential games), a career strip on every card front (o
 year, taller for a higher match, green owned, gold for Gold favorites), and a summary line over the
 grid counting creators, works and ownership.
 
+## Phase 55 — The engine tuned against thirteen more tastes: synonyms once, era and medium learned
+
+**Why.** An audit of the recommendation engine found its benchmark slipping as the corpus grew (PK
+Sample top-2% share 55% -> 48%, the persona floor loosened the same day) and the PK Sample's learned
+model disagreeing with the person's own hand-set boosts: crime, mystery and thriller weighted below
+zero for someone whose Gold and Silver lists hold The Dark Knight, True Detective, Mr. Robot and No
+Country for Old Men. Every change below was kept only if `rec-quality` and a wider set of thirteen
+tastes measured it better with no profile getting worse; single-constant sweeps of the existing
+knobs (baseline pull, prevalence mix, shrinkage, owned affinity, neighbour k/scale/fade, acclaim
+floor, taste cap, vibe, ancestor credit, axis span) all measured within noise, so the knobs were
+already near their best and the gains had to come from what the model could see.
+
+**What changed (app/scoring.js, app/ledger-app.js).**
+- *Synonym genres learned once* (`genreCanon`). The taxonomy makes "Fiction", "Literary" and
+  "Literary Fiction" one concept (likewise "Cosmic"/"Cosmic Horror", "Period"/"Period Drama"):
+  every work carrying one carries all. Each spelling learned the same weight from the same
+  evidence and the score added all of them -- Blood Meridian collected one dislike three times
+  (-2.5, -2.3, -2.4); it now carries one (-1). Keyword sets with identical carriers are one key,
+  named by the longest spelling.
+- *Under-represented counts half* (`TASTE_UNDER_REPRESENTED`). A feature rarer in someone's
+  library than in the corpus now counts half as much against it as being more common counts for
+  it: owning fewer thrillers than the corpus's share is mostly "not a specialty", not a dislike.
+- *Era* (`eraLearnKeys`): the decade a work is from, half credit either side, learned like every
+  other table. Lifted nearly every profile and cut the games-only player's film-dread drift 0.74 ->
+  0.49 SD (their favorites are recent; the drifting horror was not).
+- *Medium* (`kindLearnKeys`): film / series / game / book, measured against the corpus's mix. Only
+  mixed-media lists move (the Controller's Match sort, Best Untried, Surprise Me).
+- *Creator scale 13 -> 17*: several works by one creator is among the strongest signals there is,
+  and the learned weight was well under what the PK Sample sets by hand.
+Era and medium appear in a card's "Why this match?" breakdown as Era / Medium chips, never as the
+headline reason (`goatWhy` skips them). The calibration curve was reviewed and left alone: it is
+already evidence-aware (thin profiles top out in the low nineties), and nothing measured better.
+Tie-breaking equal Matches by the unrounded score was measured again and is still no better than
+acclaim (top-1% share 0.669 -> 0.637), so lists still break ties on reception.
+
+**Measured** (`npm run rec-quality`, before -> after): PK Sample top 2% 0.481 -> 0.556, median 2.24%
+-> 1.41%, ndcg@100 0.482 -> 0.528; comedy lover median 6.39% -> 5.21%; cosy-games player mean 3.4%
+-> 2.2%; personas pooled mean 2.7% -> 2.4%; wider tastes pooled mean 2.26% -> 2.1%. The PK Sample's
+top untried suggestions are unchanged at the top (Blade Runner 2049, The Godfather, The Godfather
+Part II).
+
+**The benchmark.** `scripts/rec-quality.js` gained the thirteen wider tastes as checks of their own
+(horror, crime, animation, romantic comedy, epic fantasy, sci-fi reader, action, RPG, prestige TV, YA,
+thrillers, sci-fi across media, and a crime shelf that is owned only), tiered 2 Gold / 3 Silver /
+Bronze, leave-one-out: 75% of hidden favorites in the top 2%, mean within 2.6%, every taste's median
+within 6%. The existing floors were tightened to just under the new results: PK top 2% 45% -> 50%,
+PK median 2.7% -> 2.0%, persona median 7.0% -> 6.0%, personas' mean 4% -> 3%, cross-medium drift
+0.8 -> 0.7 SD.
+
+**A stale test.** The taste-engine flow's "Because ..." check was pinned to Blood Meridian, which the
+2026-11-30 PK Sample refresh put on the shelf; a tried title has no "Because" line, so the
+precondition had been failing on master (nothing ran the browser suite to notice). It now checks the
+best-matching untried book whose Literary weights are below zero.
+
 ## Ideas / next steps
 
 Roughly in order of value:

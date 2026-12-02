@@ -182,7 +182,13 @@ const TASTE_BASELINE_PULL=0.7;
    "I rate these highly". The first still works when someone has only marked things owned; the
    second is sharper once real ratings and tiers exist. */
 const TASTE_PREVALENCE_MIX=0.4;
-const TASTE_GENRE_SCALE=11,TASTE_VIBE_SCALE=9,TASTE_CREATOR_SCALE=13;
+/* How much a feature being RARER in what someone likes than in the corpus counts against it,
+   relative to being more common counting for it (see buildTable). */
+const TASTE_UNDER_REPRESENTED=0.5;
+const TASTE_GENRE_SCALE=11,TASTE_VIBE_SCALE=9,TASTE_CREATOR_SCALE=17;
+/* Era and medium tables (eraLearnKeys, kindLearnKeys). Each scale sits in a flat region of the
+   sweep: era 4 and 12, medium 4 and 12 all measured close to these. */
+const TASTE_ERA_SCALE=8,TASTE_KIND_SCALE=6,TASTE_ERA_SPILL=0.5;
 /* A favorite tagged "Cosmic Horror" is also evidence about Horror, just weaker evidence -- credit
    the tag's declared ancestors too, at a discount, so specific taste generalises up the taxonomy
    instead of only ever matching its own exact tag. */
@@ -504,9 +510,61 @@ function genreLearnKeys(x,tax){
  });
  return m;
 }
+/* Genre keywords that are the same concept under two or three spellings. The taxonomy maps
+   "Fiction", "Literary" and "Literary Fiction" onto one another, and likewise "Cosmic" and
+   "Cosmic Horror", "Period" and "Period Drama": every work that carries one carries all of them.
+   Learned one key at a time, each spelling earned the same weight from the same evidence, and the
+   score then added all of them -- so a literary novel collected one dislike three times (-8.6 in
+   the PK Sample) and a cosmic horror novel one like twice. A keyword set whose works are exactly
+   another keyword's works is learned as ONE key, named by its longest spelling ("Literary
+   Fiction"), and the others carry nothing. Built once per corpus, like neighborFeatures(). */
+let _genreCanonCache=null;
+function genreCanon(all,tax){
+ if(_genreCanonCache&&_genreCanonCache.all===all&&_genreCanonCache.n===all.length&&_genreCanonCache.tax===tax)return _genreCanonCache.map;
+ const carriers=new Map();
+ all.forEach(function(x,i){genreLearnKeys(x,tax).forEach(function(w,k){let a=carriers.get(k);if(!a)carriers.set(k,a=[]);a.push(i);});});
+ const bySig=new Map(),map=new Map();
+ carriers.forEach(function(a,k){const s=a.join(',');let g=bySig.get(s);if(!g)bySig.set(s,g=[]);g.push(k);});
+ bySig.forEach(function(keys){
+  const name=keys.slice().sort(function(p,q){return (q.length-p.length)||(p<q?-1:p>q?1:0);})[0];
+  keys.forEach(function(k){map.set(k,name);});
+ });
+ _genreCanonCache={all:all,n:all.length,tax:tax,map:map};
+ return map;
+}
+/* genreLearnKeys() with synonyms folded into one key (the strongest credit any spelling had). */
+function genreCanonKeys(x,tax,canon){
+ const m=new Map();
+ genreLearnKeys(x,tax).forEach(function(w,k){const c=canon.get(k)||k;if(!(m.get(c)>=w))m.set(c,w);});
+ return m;
+}
 function creatorLearnKeys(x){
  const m=new Map();
  creatorTokens(x).forEach(function(nm){m.set(nm,1);});
+ return m;
+}
+/* Era: the decade a work is from, with half credit to the decades either side, so a taste for
+   the 1970s also reads as a softer taste for the late 60s and early 80s rather than ending at a
+   calendar line. Nothing about a work's quality -- only where in time someone's favorites cluster.
+   Measured (scripts/rec-quality.js and a wider leave-one-out set of thirteen tastes): it lifted
+   nearly every profile, and it is what keeps a games-only player's film list from drifting toward
+   dread -- their favorites are recent, and the dread-heavy picks that drifted in were not. */
+function eraOf(x){return (x&&typeof x.year==='number'&&isFinite(x.year)&&x.year!==0)?Math.floor(x.year/10)*10:null;}
+function eraLabel(d){return d<0?(-d)+'s BC':d+'s';}
+function eraLearnKeys(x){
+ const m=new Map(),d=eraOf(x);
+ if(d==null)return m;
+ m.set(eraLabel(d),1);m.set(eraLabel(d-10),TASTE_ERA_SPILL);m.set(eraLabel(d+10),TASTE_ERA_SPILL);
+ return m;
+}
+/* Medium: film, series, game or book. Someone whose favorites are films is better served by a film
+   than an equally matched book on any list that mixes media (the Global Controller's Match sort,
+   Best Untried Matches, Surprise Me). Measured against the corpus's own mix like every other
+   feature, so tiering two books among eight films does not read as disliking books. The
+   per-medium recommendation lists are unaffected -- every title on them shares one medium. */
+function kindLearnKeys(x){
+ const m=new Map();
+ if(x&&x.kind)m.set(x.kind,1);
  return m;
 }
 function vibeLearnKeys(x){
@@ -528,6 +586,7 @@ function buildTasteModel(all,opts){
  const ratings=opts.ratings||{};
  const gold=opts.gold||new Set(),silver=opts.silver||new Set(),bronze=opts.bronze||new Set();
  const tax=opts.taxonomy||{};
+ const canon=genreCanon(all,tax);
 
  /* --- 1. Where this person's ratings actually sit --- */
  const rv=[];
@@ -585,7 +644,14 @@ function buildTasteModel(all,opts){
    // the ratio, halved and clamped, so "four times as common as usual" saturates at +1 instead of
    // letting one rare tag on two favorites outrun everything.
    const mine=a.p/posTotal,theirs=(corpusCount[k]||0)/corpusN;
-   const liftPrev=theirs>0?tasteClamp1(Math.log(( mine+1e-4)/(theirs+1e-4))/Math.LN2/2):0;
+   let liftPrev=theirs>0?tasteClamp1(Math.log(( mine+1e-4)/(theirs+1e-4))/Math.LN2/2):0;
+   // Under-represented is weaker evidence than over-represented. A feature common in what someone
+   // loves says so; one merely rarer in their library than in the corpus mostly says they have not
+   // specialised in it -- the PK Sample's owned thrillers, crime and mysteries (The Dark Knight, No
+   // Country for Old Men, Mr. Robot among them) sat below the corpus's thriller share and learned
+   // a dislike the person's own hand-set boosts contradict. Halved, not dropped: someone with
+   // hundreds of titles and no horror among them is still told something by that.
+   if(liftPrev<0)liftPrev*=TASTE_UNDER_REPRESENTED;
    const shrink=a.n/(a.n+TASTE_SHRINK_K);
    out[k]=(liftAff*(1-TASTE_PREVALENCE_MIX)+liftPrev*TASTE_PREVALENCE_MIX)*shrink*scale;
   });
@@ -663,8 +729,10 @@ function buildTasteModel(all,opts){
   // [index into `all`, signed affinity] per evidenced work, for acclaimWeight().
   affinity:ev.map(function(e){return [e.i,e.aff];}),
   evidence:N,ratingCentre:centre,ratingSpread:spread,
-  genre:buildTable(genreLearnKeys,TASTE_GENRE_SCALE),
+  genre:buildTable(function(x){return genreCanonKeys(x,tax,canon);},TASTE_GENRE_SCALE),
   vibe:buildTable(vibeLearnKeys,TASTE_VIBE_SCALE),
+  era:buildTable(eraLearnKeys,TASTE_ERA_SCALE),
+  medium:buildTable(kindLearnKeys,TASTE_KIND_SCALE),
   creator:buildTable(creatorLearnKeys,TASTE_CREATOR_SCALE),
   axis:axis,axisMul:axisMul
  };

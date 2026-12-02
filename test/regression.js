@@ -4885,12 +4885,17 @@ async function runEngineFlow(browser, file) {
   // ---- Defect 3: the card's "Because ..." line may only cite what the score used. On the PK
   // Sample it told Blood Meridian "shares your taste for Literary & Poetry" while the model weighted
   // every Literary tag on it below zero (it ranks on Western).
+  // Blood Meridian itself has since joined the PK Sample's shelf (a tried title has no "Because"
+  // line at all), so the check runs on the best-matching untried book the model weights the same
+  // way: Literary / Fiction below zero.
   const bm = await page.evaluate(() => {
-    const x = window.ALL.find(y => y.kind === 'book' && y.title === 'Blood Meridian');
-    const lit = (x.gmBoosts || []).filter(b => b[0] === 'genre' && /literary|fiction/i.test(b[1]));
-    return { untried: window.isUntried(x), literaryWeights: lit.map(b => b[2]), why: window.whyRecommended(x) };
+    const lit = x => (x.gmBoosts || []).filter(b => b[0] === 'genre' && /literary|fiction/i.test(b[1]));
+    const x = window.ALL.filter(y => y.kind === 'book' && window.isUntried(y) && lit(y).length && lit(y).every(b => b[2] < 0))
+      .sort((a, b) => b.gm - a.gm)[0];
+    if (!x) return { untried: false, literaryWeights: [], why: '' };
+    return { title: x.title, untried: window.isUntried(x), literaryWeights: lit(x).map(b => b[2]), why: window.whyRecommended(x) };
   });
-  checkD('precondition: the PK Sample weights Blood Meridian\'s Literary / Fiction tags below zero',
+  checkD('precondition: the PK Sample weights an untried book\'s Literary / Fiction tags below zero (' + bm.title + ')',
     bm.untried && bm.literaryWeights.length > 0 && bm.literaryWeights.every(w => w < 0), JSON.stringify(bm));
   checkD('...so its card does not claim it "shares your taste for Literary & Poetry"',
     !/Literary &amp; Poetry|Literary & Poetry/.test(bm.why), bm.why);
@@ -4932,7 +4937,8 @@ async function runEngineFlow(browser, file) {
       return Object.keys(CONSTRUCT_INFO).some(c => CONSTRUCT_INFO[c].why.includes(clause) && pos.some(b => b[0] === CONSTRUCT_INFO[c].type));
     };
     const goatWhyOK = (why, x) => {
-      const pos = (x.gmBoosts || []).filter(b => b[2] > 0);
+      // Era and medium are context shown in the breakdown, never offered as the reason (goatWhy).
+      const pos = (x.gmBoosts || []).filter(b => b[2] > 0 && b[0] !== 'era' && b[0] !== 'medium');
       if (/^(Scores well on craft and reception|Among the most acclaimed)/.test(why)) return pos.length === 0;
       const t = why.replace(/\.$/, ''), body = t.charAt(0).toLowerCase() + t.slice(1);
       if (clauseOK(body, pos)) return true;
