@@ -2892,6 +2892,49 @@ async function runTabFiltersFlow(browser, file) {
   await page.click('[data-scope="all"]');
   await settle(page);
 
+  // Creator Archives career + collection filters stack, and the "then by" sort breaks ties.
+  const creatorView = () => page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('#creatorGrid .flip'));
+    const careerN = k => +(document.querySelector('#creatorCareerSeg [data-career="' + k + '"] .crN') || {}).textContent;
+    return {
+      n: cards.length,
+      allPrime: cards.every(c => /In their prime/.test(c.textContent)),
+      allWorking: cards.every(c => /Present/.test(c.textContent)),
+      allOwnSome: cards.every(c => /^[1-9]\d*\//.test((c.querySelector('.tabular-nums') || {}).textContent || '')),
+      working: careerN('working'), prime: careerN('prime'), legacy: careerN('legacy'),
+      reset: !document.getElementById('creatorReset').classList.contains('hidden'),
+    };
+  });
+  const crAll = await creatorView();
+  await page.click('#creatorCareerSeg [data-career="prime"]');
+  await settle(page);
+  const crPrime = await creatorView();
+  check('Creator Archives: "In their prime" shows only prime creators, as many as its count says',
+    crPrime.n > 0 && crPrime.n < crAll.n && crPrime.allPrime && crPrime.n === crAll.prime && crPrime.reset);
+  check('Creator Archives: every prime creator is also working today, and working + legacy covers everyone',
+    crAll.prime <= crAll.working && crAll.working + crAll.legacy === crAll.n);
+  await page.click('#creatorCareerSeg [data-career="working"]');
+  await page.selectOption('#creatorOwnSel', 'some');
+  await settle(page);
+  const crStack = await creatorView();
+  check('Creator Archives: Career and Collection filters stack (working today AND own at least one)',
+    crStack.n > 0 && crStack.n <= crAll.working && crStack.allWorking && crStack.allOwnSome);
+  await page.selectOption('#creatorSortSel', 'owned');
+  await page.selectOption('#creatorThenSel', 'az');
+  await settle(page);
+  const crTies = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorGrid .flip')).map(c => ({
+    name: c.getAttribute('aria-label').replace('Flip card for ', ''),
+    owned: parseInt((c.querySelector('.tabular-nums') || {}).textContent, 10),
+  })));
+  check('Creator Archives: Most owned, then A–Z orders ties alphabetically',
+    crTies.length > 1 && crTies.every((c, i) => i === 0 || crTies[i - 1].owned > c.owned ||
+      (crTies[i - 1].owned === c.owned && crTies[i - 1].name.localeCompare(c.name) <= 0)));
+  await page.click('#creatorReset');
+  await settle(page);
+  const crReset = await creatorView();
+  check('Creator Archives: Reset clears the filters and the sort', crReset.n === crAll.n && !crReset.reset &&
+    await page.evaluate(() => document.getElementById('creatorSortSel').value === 'works' && document.getElementById('creatorThenSel').value === 'none'));
+
   // Reference Matrices: nav search filters brackets, owned-only actually restricts rows.
   await goto('matrix');
   const navBefore = await page.evaluate(() => document.querySelectorAll('#matrixNav a').length);

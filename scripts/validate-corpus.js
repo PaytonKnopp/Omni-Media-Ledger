@@ -583,6 +583,44 @@ console.log('\n=== creator identity ===');
   }
 }
 
+/* ===================== creator pantheons ===================== */
+
+// Creator Archives filters on career status: "Working today" reads activeEras, "In their prime"
+// reads peakEra. A malformed span, or a peak outside the career, would silently drop a creator
+// from (or put one into) those filters, so both are checked here.
+console.log('\n=== creator pantheons ===');
+{
+  let pantheons = null;
+  try {
+    pantheons = new Function(fs.readFileSync(path.join(ROOT, 'data/creators.js'), 'utf8') +
+      '\nreturn {directorsPantheon, authorsPantheon, gamingAuteurs};')();
+  } catch (e) {
+    check('data/creators.js parses as valid JS', false);
+    console.log('     ' + e.message);
+  }
+  if (pantheons) {
+    const SPAN = /^(\d{4})–(\d{4}|Present)$/;
+    const span = s => { const m = SPAN.exec(s || ''); return m ? [+m[1], m[2] === 'Present' ? Infinity : +m[2]] : null; };
+    const bad = [], outside = [];
+    for (const [k, list] of Object.entries(pantheons)) {
+      for (const c of list) {
+        const eras = (c.activeEras || []).map(span);
+        const peak = span(c.peakEra);
+        if (!eras.length || eras.some(e => !e || e[0] > e[1]) || !peak || peak[0] > peak[1]) {
+          bad.push(k + ': ' + c.name + ' ' + JSON.stringify(c.activeEras) + ' peak ' + JSON.stringify(c.peakEra));
+          continue;
+        }
+        const from = Math.min(...eras.map(e => e[0])), to = Math.max(...eras.map(e => e[1]));
+        if (peak[0] < from || peak[1] > to) outside.push(k + ': ' + c.name + ' peak ' + c.peakEra + ' outside ' + c.activeEras.join(', '));
+      }
+    }
+    check('every creator has a well-formed activeEras and peakEra ("YYYY–YYYY" or "YYYY–Present")', bad.length === 0);
+    detail(bad);
+    check('every creator\'s peakEra sits inside their activeEras (a "Present" peak needs a "Present" career)', outside.length === 0);
+    detail(outside);
+  }
+}
+
 /* ===================== vocabulary drift ===================== */
 
 // vibeTime is an open vocabulary on purpose -- new moods are a normal thing to add. What is not

@@ -26,7 +26,10 @@ app/matrices.js      VIEW 4 · Reference Matrices (matrixBlock/renderMatrixNav/r
                       takes ALL/$/$$ as parameters; MATRIX_TITLES/matrixOwnedOnly/matrixNavQ live
                       here too now (see "Known limits")
 app/creators.js      VIEW 5 · Pan-Creator Archives (worksFor/creatorCard/sortCreatorPairs/
-                      renderCreators) -- takes state/ALL/$/$$ as parameters
+                      renderCreators) -- takes state/ALL/$/$$ as parameters. Two stacking
+                      facets (Career: working today / in their prime / legacy, read from each
+                      creator's activeEras and curated peakEra; Collection: owned/complete/...)
+                      then a primary sort plus a "then by" tie-break
 app/search.js        Pure search: folding (accents, case, punctuation), per-word matching with typo
                       tolerance, and the relevance buckets results are ordered by (see "Search")
 data/*.js            Reference data (corpus, creator pantheons, contenders), plus three tables that
