@@ -220,7 +220,7 @@ const DONE_VERB={movie:'Watched',tv:'Watched',game:'Played',book:'Read'};
 function doneVerb(it){return DONE_VERB[it&&it.kind]||'Completed';}
 
 /* ===================== STATE & HELPERS ===================== */
-const state={view:'controller',q:'',types:[],struct:'all',plats:[],minGoat:0,minMyRating:0,ratedOnly:false,unratedOnly:false,genres:[],genresExclude:[],ownedOnly:false,notOwnedOnly:false,doneOnly:false,notDoneOnly:false,franchiseOnly:false,standaloneOnly:false,limit:100,idx:{snd:0,ref:0,ch:0,emo:0,awe:0,cozy:0,perf:0,icon:0,scary:0,real:0,reality:0,shock:0,sci:0,funny:0,hist:0,vibe2:0,crit:0,aud:0,tech:0,dread:0,myst:0,warmth:0,comedy:0,beauty:0,runtime:0},ratings:[],tierFilter:[],tierFilterExclude:[],yearMin:null,yearMax:null,combine:false,sort:'overall',creatorTab:'directors',creatorSearch:'',creatorCareer:'all',creatorOwn:'all',creatorMatch:'all',creatorThen:'none',goatType:'all',goatTierFilter:'all',goatSort:'match',goatDeclaredQ:'',portraitScope:'all',collSearchQ:'',collSort:'az',wlFilter:'todo',wlType:'all',wlSort:'added',wlSearchQ:'',creatorSearchScope:'all',creatorSort:'gm'};
+const state={view:'controller',q:'',types:[],struct:'all',plats:[],minGoat:0,minMyRating:0,ratedOnly:false,unratedOnly:false,genres:[],genresExclude:[],ownedOnly:false,notOwnedOnly:false,doneOnly:false,notDoneOnly:false,franchiseOnly:false,standaloneOnly:false,limit:100,idx:{snd:0,ref:0,ch:0,emo:0,awe:0,cozy:0,perf:0,icon:0,scary:0,real:0,reality:0,shock:0,sci:0,funny:0,hist:0,vibe2:0,crit:0,aud:0,tech:0,dread:0,myst:0,warmth:0,comedy:0,beauty:0,runtime:0},ratings:[],tierFilter:[],tierFilterExclude:[],yearMin:null,yearMax:null,combine:false,sort:'overall',creatorTab:'directors',creatorSearch:'',creatorCareer:'all',creatorOwn:'all',creatorMatch:'all',creatorThen:'none',goatType:'all',goatTierFilter:'all',goatSort:'match',goatDeclaredQ:'',portraitScope:'all',collSearchQ:'',collSort:'az',wlFilter:'todo',wlType:'all',wlSort:'added',wlSearchQ:'',creatorSearchScope:'all',creatorSort:'overall'};
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const on=(sel,ev,fn)=>{const el=$(sel);if(el)el.addEventListener(ev,fn);else console.warn('missing element:',sel);};
 // esc/themeColor(+THEME_PALETTE) live in app/cards.js (pure, closure-independent) now.
@@ -3471,7 +3471,7 @@ function stateToParams(){
  if(state.wlSort&&state.wlSort!=='added')p.set('wlSort',state.wlSort);
  if(state.wlSearchQ)p.set('wlQ',state.wlSearchQ);
  if(state.creatorSearchScope&&state.creatorSearchScope!=='all')p.set('crScope',state.creatorSearchScope);
- if(state.creatorSort&&state.creatorSort!=='gm')p.set('crSort',state.creatorSort);
+ if(state.creatorSort&&state.creatorSort!=='overall')p.set('crSort',state.creatorSort);
  if(state.creatorTab&&state.creatorTab!=='directors')p.set('crTab',state.creatorTab);
  if(state.creatorSearch)p.set('crQ',state.creatorSearch);
  if(state.creatorCareer&&state.creatorCareer!=='all')p.set('crCareer',state.creatorCareer);
@@ -4157,7 +4157,7 @@ on('#creatorMatchSeg','click',e=>{const b=e.target.closest('button[data-match]')
 on('#creatorThenSel','change',e=>{state.creatorThen=e.target.value;rerenderCreators();});
 on('#creatorCareerSeg','click',e=>{const b=e.target.closest('button[data-career]');if(!b)return;state.creatorCareer=b.dataset.career;rerenderCreators();});
 on('#creatorOwnSel','change',e=>{state.creatorOwn=e.target.value;rerenderCreators();});
-function resetCreatorFilters(){state.creatorCareer='all';state.creatorOwn='all';state.creatorMatch='all';state.creatorSort='gm';state.creatorThen='none';rerenderCreators();}
+function resetCreatorFilters(){state.creatorCareer='all';state.creatorOwn='all';state.creatorMatch='all';state.creatorSort='overall';state.creatorThen='none';rerenderCreators();}
 on('#creatorReset','click',resetCreatorFilters);
 on('#creatorGrid','click',e=>{if(e.target.closest('.creatorResetInline')){resetCreatorFilters();return;}const db=e.target.closest('.crDossierBtn');if(db){openCreatorDossier(db.dataset.name,ALL,$);return;}if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(f)f.classList.toggle('flipped');});
 // A button inside a card (Dossier) handles its own Enter/Space as a click; only the card itself flips.

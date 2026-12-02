@@ -94,9 +94,9 @@ function cardWorkLine(w,label,accent,opts){
  opts=opts||{};
  return '<div class="flex items-center gap-1.5 text-[10.5px] min-w-0 '+(opts.cls||'')+'"'+(opts.style?' style="'+opts.style+'"':'')+'>'
   +(label?'<span class="shrink-0 text-slate-500 w-[5.6rem]">'+label+'</span>':'')
-  +'<span class="goatJump cursor-pointer truncate min-w-0 text-slate-300 hover:text-teal-300" data-q="'+esc(w.title)+'" title="'+esc(w.title)+' ('+w.year+')'+(w.owned?' · Owned':' · Not owned yet')+(w.goat?' · Gold favorite':'')+' · '+matchWordC()+' '+w.gm+'/100">'+esc(w.title)+'</span>'
+  +'<span class="goatJump cursor-pointer truncate min-w-0 text-slate-300 hover:text-teal-300" data-q="'+esc(w.title)+'" title="'+esc(w.title)+' ('+w.year+')'+(w.owned?' · Owned':' · Not owned yet')+(w.goat?' · Gold favorite':'')+' · Overall '+Math.round(w.ovr)+' · '+matchWordC()+' '+w.gm+'">'+esc(w.title)+'</span>'
   +(w.owned?'<span class="shrink-0 text-emerald-400 text-[9px]" title="Owned">◆</span>':'')
-  +'<span class="ml-auto shrink-0 tabular-nums font-semibold" style="color:'+(w.goat?'#fbbf24':(opts.color||'#cbd5e1'))+'">'+(w.goat?'★':'')+w.gm+'</span></div>';
+  +'<span class="ml-auto shrink-0 tabular-nums font-semibold" style="color:'+(w.goat?'#fbbf24':(opts.color||'#cbd5e1'))+'">'+(w.goat?'★':'')+(opts.overall?Math.round(w.ovr):w.gm)+'</span></div>';
 }
 function creatorCard(c,tab,ALL,sortMode){const isDir=tab===true||tab==='directors';const isAuthor=tab==='authors';const isAuteur=tab==='auteurs'||tab===false;const accent=isDir?'#a78bfa':(isAuthor?'#4ade80':'#fbbf24');
  const s=creatorStats(c,ALL),works=s.list,personal=creatorPersonal(),mw=matchWordC();
@@ -104,11 +104,23 @@ function creatorCard(c,tab,ALL,sortMode){const isDir=tab===true||tab==='director
  const sigField=isAuteur?c.designPhilosophy:c.visualSignature;
  const backSigLabel=isDir?'Visual Signature':(isAuthor?'Prose & Vision':'Design Philosophy');
  const ownedPct=Math.round(s.pct*100);
- const top3=works.slice(0,3);
- // Headline: the creator's GOAT Match, the number the GOAT Match sort and the Match filter use.
- const headTitle=works.length?(personal?'Your GOAT Match for ':'Overall score for ')+c.name+': the average of '+(personal?'your':'the')+' top '+top3.length+' of their '+works.length+' ledger works ('+top3.map(function(w){return w.title+' '+w.gm;}).join(', ')+')':'';
+ // Two headline numbers, each the average of the creator's top three works: Best Overall (each
+ // work's overall score, critics + audience + craft, the Global Controller's Best Overall) and
+ // GOAT Match (your match). The one the sort uses is the big one, and the top-three list and the
+ // next-to-collect line under it follow it, so the card always shows the works behind its number.
+ const lead=sortMode==='overall'?'overall':'gm';
+ const gmName=personal?'GOAT Match':'Score';
+ const top3=(lead==='overall'?s.ovrList:works).slice(0,3);
+ const gmTop=works.slice(0,3),ovTop=s.ovrList.slice(0,3);
+ const gmTitle=works.length?(personal?'Your GOAT Match for ':'Score for ')+c.name+': the average of '+(personal?'your':'the')+' top '+gmTop.length+' of their '+works.length+' ledger works by '+(personal?'match':'score')+' ('+gmTop.map(function(w){return w.title+' '+w.gm;}).join(', ')+')':'';
+ const ovTitle=works.length?'Best Overall for '+c.name+': the average overall score (critics, audience and craft) of their top '+ovTop.length+' of '+works.length+' ledger works ('+ovTop.map(function(w){return w.title+' '+Math.round(w.ovr);}).join(', ')+')':'';
+ const headTitle=lead==='overall'?ovTitle:gmTitle;
+ const big=function(cls,v,lbl,title){return '<div title="'+esc(title)+'"><div class="'+cls+' text-2xl font-extrabold leading-none tabular-nums" style="color:'+accent+'">'+v+'</div><div class="lbl mt-1">'+lbl+'</div></div>';};
+ const small=function(cls,v,lbl,title){return '<div class="text-[10px] text-slate-500 mt-1 whitespace-nowrap" title="'+esc(title)+'">'+lbl+' <span class="'+cls+' font-bold tabular-nums text-slate-300">'+v+'</span></div>';};
  const head=works.length
-  ?'<div class="text-right shrink-0" title="'+esc(headTitle)+'"><div class="crMatch text-2xl font-extrabold leading-none tabular-nums" style="color:'+accent+'">'+s.gmR+'</div><div class="lbl mt-1">'+(personal?'GOAT Match':'Score')+'</div></div>'
+  ?'<div class="text-right shrink-0">'+(lead==='overall'
+    ?big('crOverall',s.ovrR,'Best Overall',ovTitle)+small('crMatch',s.gmR,gmName,gmTitle)
+    :big('crMatch',s.gmR,gmName,gmTitle)+small('crOverall',s.ovrR,'Overall',ovTitle))+'</div>'
   :'<div class="text-right shrink-0"><div class="crMatch text-2xl font-extrabold leading-none text-slate-600">–</div><div class="lbl mt-1">no works yet</div></div>';
  // The stats line under the owned bar: what you have done with this creator, and what is left to love.
  const on=function(k){return sortMode===k;};
@@ -121,9 +133,10 @@ function creatorCard(c,tab,ALL,sortMode){const isDir=tab===true||tab==='director
    +'</div>':'';
  const ownedBlock=works.length?'<div class="mt-3" title="'+s.owned+' of '+works.length+' ledger works owned ('+ownedPct+'%)"><div class="flex items-baseline justify-between gap-2 text-[10.5px] leading-none"><span class="crOwned tabular-nums text-slate-400"><span class="text-[13px] font-bold" style="color:'+(s.owned?'#34d399':'#64748b')+'">'+s.owned+'</span><span class="text-slate-500">/'+works.length+'</span> owned'+(s.owned===works.length?' <span class="text-emerald-400">◆ complete</span>':'')+'</span><span class="tabular-nums font-semibold text-slate-300">'+ownedPct+'%</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1.5"><div style="width:'+ownedPct+'%;height:100%;border-radius:inherit;background:linear-gradient(90deg,'+accent+'99,'+accent+')"></div></div></div>':'';
  // The three works behind the headline, then the best one you do not own yet.
- const topBlock=works.length?'<div class="mt-2.5"><div class="lbl mb-1" title="'+esc(headTitle)+'">'+(personal?'Your top '+top3.length:'Top '+top3.length)+' · avg '+s.gmR+'</div><div class="space-y-0.5">'+top3.map(function(w){return cardWorkLine(w,'',accent);}).join('')+'</div>'
-   +(s.next
-     ?cardWorkLine(s.next,'Next to collect',accent,{cls:'crNext mt-1 rounded px-1 -mx-1'+(on('next')?' font-semibold':''),style:on('next')?'background:'+accent+'1a':'',color:'#5eead4'})
+ const ov=lead==='overall',next=ov?s.nextOvr:s.next;
+ const topBlock=works.length?'<div class="mt-2.5"><div class="lbl mb-1" title="'+esc(headTitle)+'">'+(ov?'Top '+top3.length+' overall · avg '+s.ovrR:(personal?'Your top '+top3.length:'Top '+top3.length)+' · avg '+s.gmR)+'</div><div class="crTop space-y-0.5">'+top3.map(function(w){return cardWorkLine(w,'',accent,{overall:ov});}).join('')+'</div>'
+   +(next
+     ?cardWorkLine(next,'Next to collect',accent,{overall:ov,cls:'crNext mt-1 rounded px-1 -mx-1'+(on('next')?' font-semibold':''),style:on('next')?'background:'+accent+'1a':'',color:'#5eead4'})
      :'<div class="crNext mt-1 text-[10.5px] text-emerald-400" title="Every one of '+esc(c.name)+'’s ledger works is in your collection">◆ Complete set: you own every one</div>')
    +'</div>':'';
  const front='<div class="flip-face absolute inset-0 panel p-4 flex flex-col">'
@@ -140,7 +153,7 @@ function creatorCard(c,tab,ALL,sortMode){const isDir=tab===true||tab==='director
   +'<div class="flex items-center justify-between mt-2"><div class="flex items-center gap-2 min-w-0"><div class="lbl">Ledger Entries ('+works.length+')</div>'+(works.length?dossierBtn(c,tab,accent):'')+'</div>'+(works.length?'<div class="flex items-center gap-2 pr-1 sgutter-h"><span class="lbl w-7 text-center" title="Critics’ score (an estimate for most works)">Crit</span><span class="lbl w-9 text-center whitespace-nowrap" title="Ranked highest to lowest by '+(personal?'your GOAT Match':'overall score')+'">'+mw+'</span></div>':'')+'</div>'
   +'<div class="mt-1 flex-1 overflow-y-auto pr-1 space-y-1 sgutter">'+(works.length?works.map(w=>{const k=KM[w.kind];
     return '<div class="flex items-center gap-2 text-[11px] goatJump cursor-pointer hover:bg-slate-800/30 rounded px-1 -mx-1" data-q="'+esc(w.title)+'" title="Open '+esc(w.title)+' in the Global Controller'+(w.owned?' · Owned':'')+(typeof w.myRating==='number'?' · You rated it '+w.myRating.toFixed(1):'')+'"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:'+k.c+'"></span><span class="flex-1 truncate text-slate-200 hover:text-teal-300">'+esc(w.title)+'</span>'+(w.owned?'<span class="text-emerald-400" title="Owned">◆</span>':'')+'<span class="text-slate-500 tabular-nums">'+w.year+'</span><span class="text-slate-600 tabular-nums w-7 text-center" title="Critics’ score ~'+w.crit+'/100 (estimate)">~'+w.crit+'</span><span class="tabular-nums font-semibold w-9 text-center" style="color:'+(w.goat?'#fbbf24':k.c)+'" title="'+(w.goat?'Match '+w.gm+'/100 — one of your Gold favorites':(personal?'Your match: ':'Overall score: ')+w.gm+'/100')+'">'+(w.goat?'★':'')+w.gm+'</span></div>';}).join(''):'<div class="text-[11px] text-slate-500">No direct credits indexed.</div>')+'</div></div>';
- return '<div class="flip h-[372px] select-none cursor-pointer" role="button" tabindex="0" aria-label="Flip card for '+esc(c.name)+'"><div class="flip-inner">'+front+back+'</div></div>';
+ return '<div class="flip h-[390px] select-none cursor-pointer" role="button" tabindex="0" aria-label="Flip card for '+esc(c.name)+'"><div class="flip-inner">'+front+back+'</div></div>';
 }
 const CREATOR_TOTAL=directorsPantheon.length+authorsPantheon.length+gamingAuteurs.length;
 
@@ -187,19 +200,24 @@ function creatorStats(c,ALL){
   if(love)loved++;
  });
  var top=works.slice(0,3),gm=top.length?top.reduce(function(t,w){return t+w.gm;},0)/top.length:-1;
+ // The same works ranked the Global Controller's Best Overall way (overall score, then critics).
+ var ovrList=works.slice().sort(function(a,b){return (b.ovr-a.ovr)||(b.crit-a.crit)||(b.gm-a.gm);});
+ var otop=ovrList.slice(0,3),ovr=otop.length?otop.reduce(function(t,w){return t+w.ovr;},0)/otop.length:-1;
+ var nextOvr=ovrList.find(function(w){return !w.owned;})||null;
  var car=careerOf(c);
  var s={list:works,works:works.length,owned:owned,unowned:works.length-owned,pct:works.length?owned/works.length:0,
-  gm:gm,gmR:Math.round(gm),loved:loved,lovedToGet:lovedToGet,gold:gold,rated:rated,tried:tried,
+  gm:gm,gmR:Math.round(gm),ovrList:ovrList,ovr:ovr,ovrR:Math.round(ovr),nextOvr:nextOvr,loved:loved,lovedToGet:lovedToGet,gold:gold,rated:rated,tried:tried,
   next:next,nextGm:next?next.gm:-1,career:car.status,debut:car.debut};
  creatorStatsCache.set(c,s);return s;
 }
 
 // ---- Sorts ----
 // Each comparator compares one key, so a primary sort and a "then by" compose cleanly. Whatever is
-// still tied after both falls through GOAT Match, then most works, then A–Z, so the order is always
+// still tied after both falls through GOAT Match, Best Overall, most works, then A–Z, so the order is always
 // meaningful and never depends on where a creator happens to sit in the data file.
 function hasKey(o,k){return typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);}
 const CREATOR_SORTS={
+ overall:function(a,b){return b.ovr-a.ovr;},
  gm:function(a,b){return b.gm-a.gm;},
  loved:function(a,b){return b.loved-a.loved;},
  next:function(a,b){return b.nextGm-a.nextGm;},
@@ -212,12 +230,13 @@ const CREATOR_SORTS={
  az:null
 };
 // Sorts that were retired or renamed: old links and saved URLs land on their replacement.
-const CREATOR_SORT_ALIASES={rating:'gm',unowned:'next',default:'gm'};
-function creatorSortKey(k){k=hasKey(CREATOR_SORT_ALIASES,k)?CREATOR_SORT_ALIASES[k]:k;return hasKey(CREATOR_SORTS,k)?k:'gm';}
+// Best Overall is the default, as in the Global Controller (the old Curated order lands there too).
+const CREATOR_SORT_ALIASES={rating:'gm',unowned:'next',default:'overall'};
+function creatorSortKey(k){k=hasKey(CREATOR_SORT_ALIASES,k)?CREATOR_SORT_ALIASES[k]:k;return hasKey(CREATOR_SORTS,k)?k:'overall';}
 // "then" also has 'none' (Auto): no explicit tie-break, so ties fall through to the automatic chain.
 function creatorThenKey(k){if(k==='default')return 'none';k=hasKey(CREATOR_SORT_ALIASES,k)?CREATOR_SORT_ALIASES[k]:k;return hasKey(CREATOR_SORTS,k)?k:'none';}
 function sortCreatorPairs(pairs,sortMode,ALL,thenMode){
- var keys=[sortMode,thenMode,'gm','works','az'].filter(function(k,i,arr){return k&&hasKey(CREATOR_SORTS,k)&&arr.indexOf(k)===i;});
+ var keys=[sortMode,thenMode,'gm','overall','works','az'].filter(function(k,i,arr){return k&&hasKey(CREATOR_SORTS,k)&&arr.indexOf(k)===i;});
  return pairs.slice().sort(function(a,b){
   for(var i=0;i<keys.length;i++){
    var k=keys[i];
@@ -270,7 +289,7 @@ function filterCreatorPairs(pairs,state,ALL,skip){
 }
 function creatorFiltersActive(state){var f=creatorFacets(state);return f.career!=='all'||f.own!=='all'||f.match!=='all';}
 function creatorViewCustomized(state){
- return creatorFiltersActive(state)||creatorThenKey(state.creatorThen)!=='none'||creatorSortKey(state.creatorSort)!=='gm';
+ return creatorFiltersActive(state)||creatorThenKey(state.creatorThen)!=='none'||creatorSortKey(state.creatorSort)!=='overall';
 }
 
 // Paint the facet controls: per-option counts on the Career and Match buttons and the You options,
@@ -303,10 +322,10 @@ function paintCreatorControls(state,pool,ALL,$,$$){
  if(then){
   then.value=creatorThenKey(state.creatorThen);
   // "Then by" the same key as the primary sort would do nothing, so it is not offered; and Auto
-  // names what it falls through to (GOAT Match, or most works when GOAT Match is the primary).
+  // names what it falls through to (GOAT Match, or Best Overall when GOAT Match is the primary).
   Array.from(then.options).forEach(function(o){
    o.disabled=o.value!=='none'&&o.value===sortKey;
-   if(o.value==='none')o.textContent='Auto ('+(sortKey==='gm'?'most works':'GOAT Match')+')';
+   if(o.value==='none')o.textContent='Auto ('+(sortKey==='gm'?'Best Overall':'GOAT Match')+')';
   });
  }
  var rb=$('#creatorReset');if(rb)rb.classList.toggle('hidden',!creatorViewCustomized(state));

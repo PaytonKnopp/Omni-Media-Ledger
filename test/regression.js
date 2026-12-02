@@ -2885,6 +2885,11 @@ async function runTabFiltersFlow(browser, file) {
   await page.click('[data-scope="all"]');
   await page.fill('#creatorSearch', '');
   await settle(page);
+  const crDefault = await page.evaluate(() => ({ sort: document.getElementById('creatorSortSel').value,
+    overall: Array.from(document.querySelectorAll('#creatorGrid .flip .crOverall')).map(e => +e.textContent) }));
+  check('Creator Archives: opens on Best Overall, highest first, like the Global Controller',
+    crDefault.sort === 'overall' && crDefault.overall.length > 1 && crDefault.overall.every((v, i) => i === 0 || crDefault.overall[i - 1] >= v),
+    crDefault.sort + ' ' + crDefault.overall.join(','));
   await page.selectOption('#creatorSortSel', 'az');
   await settle(page);
   const ownedPctVisible = await page.evaluate(() =>
@@ -2917,7 +2922,7 @@ async function runTabFiltersFlow(browser, file) {
       reset: !document.getElementById('creatorReset').classList.contains('hidden'),
     };
   });
-  // (The checks above left it on A–Z; Reset below confirms GOAT Match is also the default.)
+  // (The checks above left it on A–Z.)
   await page.selectOption('#creatorSortSel', 'gm');
   await settle(page);
   const crAll = await creatorView();
@@ -2928,12 +2933,12 @@ async function runTabFiltersFlow(browser, file) {
     return document.getElementById('creatorSortSel').value === 'gm' && opts.some(t => /GOAT Match/.test(t)) && !opts.some(t => /Curated/.test(t));
   }));
   check('Creator Archives: links using retired sorts land on their replacements', await page.evaluate(() =>
-    creatorSortKey('rating') === 'gm' && creatorSortKey('unowned') === 'next' && creatorSortKey('default') === 'gm' &&
+    creatorSortKey('rating') === 'gm' && creatorSortKey('unowned') === 'next' && creatorSortKey('default') === 'overall' &&
     creatorThenKey('default') === 'none' && creatorThenKey('rating') === 'gm'));
   // Each card's GOAT Match is the average of the three works listed under it.
   check('Creator Archives: a card\'s GOAT Match is the average of the top three it lists', await page.evaluate(() =>
     Array.from(document.querySelectorAll('#creatorGrid .flip')).slice(0, 8).every(c => {
-      const rows = Array.from(c.querySelectorAll('.flip-face:not(.flip-back) .space-y-0\\.5 > div')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10));
+      const rows = Array.from(c.querySelectorAll('.crTop > div')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10));
       return rows.length >= 1 && rows.length <= 3 && Math.round(rows.reduce((a, b) => a + b, 0) / rows.length) === +c.querySelector('.crMatch').textContent;
     })));
   await page.click('#creatorMatchSeg [data-match="90"]');
@@ -2989,7 +2994,7 @@ async function runTabFiltersFlow(browser, file) {
   await settle(page);
   const crReset = await creatorView();
   check('Creator Archives: Reset clears the filters and the sort', crReset.n === crAll.n && !crReset.reset &&
-    await page.evaluate(() => document.getElementById('creatorSortSel').value === 'gm' && document.getElementById('creatorThenSel').value === 'none'));
+    await page.evaluate(() => document.getElementById('creatorSortSel').value === 'overall' && document.getElementById('creatorThenSel').value === 'none'));
 
   // Creator Archives: a card flips from the keyboard (it once had two Enter handlers that cancelled out).
   const kbFlip = [];
