@@ -220,7 +220,7 @@ const DONE_VERB={movie:'Watched',tv:'Watched',game:'Played',book:'Read'};
 function doneVerb(it){return DONE_VERB[it&&it.kind]||'Completed';}
 
 /* ===================== STATE & HELPERS ===================== */
-const state={view:'controller',q:'',types:[],struct:'all',plats:[],minGoat:0,minMyRating:0,ratedOnly:false,unratedOnly:false,genres:[],genresExclude:[],ownedOnly:false,notOwnedOnly:false,doneOnly:false,notDoneOnly:false,franchiseOnly:false,standaloneOnly:false,limit:100,idx:{snd:0,ref:0,ch:0,emo:0,awe:0,cozy:0,perf:0,icon:0,scary:0,real:0,reality:0,shock:0,sci:0,funny:0,hist:0,vibe2:0,crit:0,aud:0,tech:0,dread:0,myst:0,warmth:0,comedy:0,beauty:0,runtime:0},ratings:[],tierFilter:[],tierFilterExclude:[],yearMin:null,yearMax:null,combine:false,sort:'overall',creatorTab:'directors',creatorSearch:'',creatorCareer:'all',creatorOwn:'all',creatorThen:'none',goatType:'all',goatTierFilter:'all',goatSort:'match',goatDeclaredQ:'',portraitScope:'all',collSearchQ:'',collSort:'az',wlFilter:'todo',wlType:'all',wlSort:'added',wlSearchQ:'',creatorSearchScope:'all',creatorSort:'works'};
+const state={view:'controller',q:'',types:[],struct:'all',plats:[],minGoat:0,minMyRating:0,ratedOnly:false,unratedOnly:false,genres:[],genresExclude:[],ownedOnly:false,notOwnedOnly:false,doneOnly:false,notDoneOnly:false,franchiseOnly:false,standaloneOnly:false,limit:100,idx:{snd:0,ref:0,ch:0,emo:0,awe:0,cozy:0,perf:0,icon:0,scary:0,real:0,reality:0,shock:0,sci:0,funny:0,hist:0,vibe2:0,crit:0,aud:0,tech:0,dread:0,myst:0,warmth:0,comedy:0,beauty:0,runtime:0},ratings:[],tierFilter:[],tierFilterExclude:[],yearMin:null,yearMax:null,combine:false,sort:'overall',creatorTab:'directors',creatorSearch:'',creatorCareer:'all',creatorOwn:'all',creatorMatch:'all',creatorThen:'none',goatType:'all',goatTierFilter:'all',goatSort:'match',goatDeclaredQ:'',portraitScope:'all',collSearchQ:'',collSort:'az',wlFilter:'todo',wlType:'all',wlSort:'added',wlSearchQ:'',creatorSearchScope:'all',creatorSort:'gm'};
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const on=(sel,ev,fn)=>{const el=$(sel);if(el)el.addEventListener(ev,fn);else console.warn('missing element:',sel);};
 // esc/themeColor(+THEME_PALETTE) live in app/cards.js (pure, closure-independent) now.
@@ -1876,6 +1876,7 @@ function tasteBasis(){
  return _basis;
 }
 creatorTaste=tasteBasis; // app/creators.js labels its Match column from the same basis
+creatorTried=function(x){return !isUntried(x);}; // ...and counts a creator's tried works the same way the app does
 // "Match" when the score is personal, "Score" when there is nothing personal behind it yet.
 function matchWord(){return tasteBasis().personal?'Match':'Score';}
 function matchTitle(it){
@@ -3470,11 +3471,12 @@ function stateToParams(){
  if(state.wlSort&&state.wlSort!=='added')p.set('wlSort',state.wlSort);
  if(state.wlSearchQ)p.set('wlQ',state.wlSearchQ);
  if(state.creatorSearchScope&&state.creatorSearchScope!=='all')p.set('crScope',state.creatorSearchScope);
- if(state.creatorSort&&state.creatorSort!=='works')p.set('crSort',state.creatorSort);
+ if(state.creatorSort&&state.creatorSort!=='gm')p.set('crSort',state.creatorSort);
  if(state.creatorTab&&state.creatorTab!=='directors')p.set('crTab',state.creatorTab);
  if(state.creatorSearch)p.set('crQ',state.creatorSearch);
  if(state.creatorCareer&&state.creatorCareer!=='all')p.set('crCareer',state.creatorCareer);
  if(state.creatorOwn&&state.creatorOwn!=='all')p.set('crOwn',state.creatorOwn);
+ if(state.creatorMatch&&state.creatorMatch!=='all')p.set('crMatch',state.creatorMatch);
  if(state.creatorThen&&state.creatorThen!=='none')p.set('crThen',state.creatorThen);
  if(typeof contMedium!=='undefined'&&contMedium!=='all')p.set('contMed',contMedium);
  if(typeof contSort!=='undefined'&&contSort!=='foryou')p.set('contSort',contSort);
@@ -3531,12 +3533,14 @@ function paramsToState(p,s){
   if(p.has('wlSort'))s.wlSort=p.get('wlSort');
   if(p.has('wlQ'))s.wlSearchQ=p.get('wlQ');
   if(p.has('crScope'))s.creatorSearchScope=p.get('crScope');
-  if(p.has('crSort'))s.creatorSort=p.get('crSort');
+  // Retired sort keys (rating, unowned, the old Curated order) land on their replacements.
+  if(p.has('crSort'))s.creatorSort=creatorSortKey(p.get('crSort'));
   if(p.has('crTab'))s.creatorTab=p.get('crTab');
   if(p.has('crQ'))s.creatorSearch=p.get('crQ');
   if(p.has('crCareer'))s.creatorCareer=p.get('crCareer');
   if(p.has('crOwn'))s.creatorOwn=p.get('crOwn');
-  if(p.has('crThen'))s.creatorThen=p.get('crThen');
+  if(p.has('crMatch'))s.creatorMatch=p.get('crMatch');
+  if(p.has('crThen'))s.creatorThen=creatorThenKey(p.get('crThen'));
   // Links from before the Collection facet carried two checkboxes; map them onto it.
   if(!p.has('crOwn')&&p.get('crOwned')==='1')s.creatorOwn='some';
   else if(!p.has('crOwn')&&p.get('crLedger')==='1')s.creatorOwn='ledger';
@@ -4146,13 +4150,14 @@ document.addEventListener('click',function(e){
 on('#creatorSeg','click',e=>{const b=e.target.closest('button');if(!b)return;state.creatorTab=b.dataset.tab;state.creatorSearch='';var cs=$('#creatorSearch');if(cs)cs.value='';renderCreators(state,ALL,$,$$);scheduleURLSync();});
 on('#creatorSearch','input',e=>{state.creatorSearch=e.target.value;renderCreators(state,ALL,$,$$);scheduleURLSync();});
 on('#creatorSearchScope','click',e=>{const b=e.target.closest('button');if(!b)return;state.creatorSearchScope=b.dataset.scope;$$('#creatorSearchScope button').forEach(x=>x.classList.toggle('on',x===b));renderCreators(state,ALL,$,$$);scheduleURLSync();});
-// Creator Archives filters stack: Career AND Collection narrow the grid, then Sort + "then" order it.
+// Creator Archives filters stack: Career AND You AND Match narrow the grid, then Sort + "then" order it.
 function rerenderCreators(){renderCreators(state,ALL,$,$$);scheduleURLSync();}
 on('#creatorSortSel','change',e=>{state.creatorSort=e.target.value;if(state.creatorThen===state.creatorSort)state.creatorThen='none';rerenderCreators();});
+on('#creatorMatchSeg','click',e=>{const b=e.target.closest('button[data-match]');if(!b)return;state.creatorMatch=b.dataset.match;rerenderCreators();});
 on('#creatorThenSel','change',e=>{state.creatorThen=e.target.value;rerenderCreators();});
 on('#creatorCareerSeg','click',e=>{const b=e.target.closest('button[data-career]');if(!b)return;state.creatorCareer=b.dataset.career;rerenderCreators();});
 on('#creatorOwnSel','change',e=>{state.creatorOwn=e.target.value;rerenderCreators();});
-function resetCreatorFilters(){state.creatorCareer='all';state.creatorOwn='all';state.creatorSort='works';state.creatorThen='none';rerenderCreators();}
+function resetCreatorFilters(){state.creatorCareer='all';state.creatorOwn='all';state.creatorMatch='all';state.creatorSort='gm';state.creatorThen='none';rerenderCreators();}
 on('#creatorReset','click',resetCreatorFilters);
 on('#creatorGrid','click',e=>{if(e.target.closest('.creatorResetInline')){resetCreatorFilters();return;}const db=e.target.closest('.crDossierBtn');if(db){openCreatorDossier(db.dataset.name,ALL,$);return;}if(e.target.closest('.goatJump'))return;const f=e.target.closest('.flip');if(f)f.classList.toggle('flipped');});
 // A button inside a card (Dossier) handles its own Enter/Space as a click; only the card itself flips.
@@ -4849,7 +4854,7 @@ function handleProfileEditClick(btn){
    No longer surfaced in the header (it fell too far behind real changes to be worth showing), but
    kept here as the project's own record. Bump APP_VERSION and add a CHANGELOG entry whenever a
    change is worth remembering; cosmetic tweaks don't need a bump. */
-const APP_VERSION='1.54.0';
+const APP_VERSION='1.55.0';
 // CHANGELOG (the in-app version history) lives in data/changelog.js.
 
 /* ===== Suggestion box: shared Supabase table, visible to everyone =====
