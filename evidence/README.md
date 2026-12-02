@@ -28,3 +28,13 @@ be settled by re-running rather than re-fetching a catalogue that has since chan
   value, IMDb id, rating and vote count for every movie and TV work.
 
 See DATA_RUNBOOK.md "Phase R".
+
+## Fine tags (every medium)
+
+- `tags-film-tv-<date>.json`, `tags-book-<date>.json`, `tags-game-<date>.json`: `scripts/fetch-tags.js`.
+  These hold TMDB keywords (by IMDb id), OpenLibrary subjects (by title and author) and Wikidata
+  genres and subjects, as short labels only. `scripts/build-fine-tags.js` builds `data/fine-tags.js`
+  from the newest of each. Film and TV keywords: this product uses the TMDB API but is not endorsed
+  or certified by TMDB.
+
+See DATA_RUNBOOK.md "Phase T".

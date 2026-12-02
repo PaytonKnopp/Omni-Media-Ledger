@@ -142,10 +142,13 @@ One re-runnable pass, `recomputeTasteScores()`, rebuilt from scratch every time 
    person has rated, tiered or shelved and turns it into one signed affinity in `[-1,+1]` — a rating
    read both against that person's own centre (shrunk toward a neutral prior while their sample is
    small) and against a fixed midpoint, blended with the tier if the work carries one. From those it
-   derives six tables: **genre** (credited up the taxonomy, so a Cosmic Horror favorite also teaches
+   derives seven tables: **genre** (credited up the taxonomy, so a Cosmic Horror favorite also teaches
    Horror, weaker; spellings the taxonomy makes one concept -- Fiction / Literary / Literary Fiction --
    are learned and scored as one key, `genreCanon`), **vibe**, **creator**, **era** (the decade, half
-   credit to the decades either side), **medium**, and a per-**axis** multiplier for each of the six quality
+   credit to the decades either side), **medium**, **tag** (the finer tags under the genres --
+   "bank robbery", "boarding school", "mad scientist" -- from `data/fine-tags.js`; summed per work at
+   `sqrt(15/n)` each by `tagFit`, so a work with forty tags is not lifted for having more), and a
+   per-**axis** multiplier for each of the six quality
    constructs. Every weight is measured against the person's own baseline *and* against how common
    the feature is in the corpus, then shrunk by `n/(n+3)` — so weights get stronger and sharper as
    the profile fills, never noisier, and a genre only scores for being characteristic rather than
@@ -165,7 +168,9 @@ One re-runnable pass, `recomputeTasteScores()`, rebuilt from scratch every time 
    medium: the one taste signal that reaches a medium the person has not tiered in, and the only
    axis signal that can count *against* a work.
    Last, **closeness** (`buildNeighborFit`): every work compared with each work the person liked
-   on genre overlap, tone, medium, creator, era and vibe, scored as the mean of its two strongest
+   on genre overlap, fine-tag overlap (weighted by rarity, so sharing "time machine" says more than
+   sharing "murder"; an untagged work falls back to its genre overlap), tone, medium, creator, era and
+   vibe, scored as the mean of its two strongest
    like-weighted similarities and read as a z-score against the corpus. Directions are shared by
    every work pointing the same way (all ~600 comedies carry the same Comedy boost); closeness is
    what tells one comedy from another. It only ever adds, fades as a library grows past the point
@@ -173,7 +178,7 @@ One re-runnable pass, `recomputeTasteScores()`, rebuilt from scratch every time 
    nearest to, so a card can say "Like: 10 Things I Hate About You".
 2. **Score.** Per work: an objective half (`0.5·crit + 0.2·aud + 0.3·tech` plus the six quality
    boosts, each scaled by that person's axis multiplier) and a personal half (creator + genre + vibe
-   + era + medium weights plus the signed tone fit and closeness, saturated through `tanh` so stacked matches
+   + tag + era + medium weights plus the signed tone fit and closeness, saturated through `tanh` so stacked matches
    taper instead of piling into the ceiling).
    The objective half is put on one cross-medium scale first, so which medium tops a shared list is
    decided by taste rather than by which aggregator a medium's numbers came from. Two things about

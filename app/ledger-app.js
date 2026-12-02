@@ -274,7 +274,7 @@ const IDX_KEYS=['snd','ref','ch','emo','awe','cozy','perf','icon','scary','real'
 let _searchIx=null;
 const _searchIdMaps=new WeakMap();
 function searchFieldsOf(x){
- return {title:x.title,creator:x.creator,other:[x.org,(x.plats||[]).join(' '),(x.genres||[]).join(' '),(x.fam||[]).join(' '),x.vibe,x.rating||'',String(x.year)]};
+ return {title:x.title,creator:x.creator,other:[x.org,(x.plats||[]).join(' '),(x.genres||[]).join(' '),(x.fam||[]).join(' '),x.vibe,x.rating||'',String(x.year),(x.tags||[]).join(' ')]};
 }
 // Work id -> relevance bucket (lower is better) for everything matching `q`; null for no search.
 function worksMatching(q){
@@ -607,7 +607,7 @@ function gmBreakdownHTML(it){
  (it.gmBoosts||[]).slice().sort((a,b)=>b[2]-a[2]).forEach(function(b){
   // A weight you set yourself (the card's Creator weight control) reads as yours; the same person's
   // learned weight, from what you rated and tiered, keeps the plain Creator label.
-  var lab=b[3]==='set'?'Your weight':({creator:'Creator',author:'Author',genre:'Genre',vibe:'Vibe',tone:'Tone',near:'Like',era:'Era',medium:'Medium'}[b[0]]||(WHY_BY_TYPE[b[0]]&&WHY_BY_TYPE[b[0]].chip)||b[0]);
+  var lab=b[3]==='set'?'Your weight':({creator:'Creator',author:'Author',genre:'Genre',vibe:'Vibe',tone:'Tone',near:'Like',era:'Era',medium:'Medium',tags:'Tags'}[b[0]]||(WHY_BY_TYPE[b[0]]&&WHY_BY_TYPE[b[0]].chip)||b[0]);
   var cap=(''+b[1]).replace(/(^|[\s/-])(\S)/g,function(m,sep,c){return sep+c.toUpperCase();});
   // A derived taste weight can be negative -- a genre this person's own ratings count against --
   // so the sign comes from the number rather than being hardcoded to '+', which would have
@@ -813,6 +813,7 @@ function cardSecHTML(lbl,body,extra){return '<section class="cardSec"'+(extra||'
 /* The tags a work carries, each once: genres, the vibe, its genre families, format, platforms. A
    genre or vibe the taste profile weights up is starred. (The Quick Look above no longer repeats
    the vibe and families -- this is their one home.) */
+const CARD_TAG_MAX=12;
 function cardTagsHTML(it){
  const seen=new Set(),out=[];
  const add=(key,html)=>{const k=String(key).toLowerCase();if(!key||seen.has(k))return;seen.add(k);out.push(html);};
@@ -822,6 +823,13 @@ function cardTagsHTML(it){
  (it.fam||[]).forEach(f=>add(f,'<span class="chip" title="Genre family">'+esc(f)+'</span>'));
  if(it.trueStory)add(TRUE_STORY_CHIP,'<span class="chip" title="True story -- '+esc(it.trueStory)+'">'+TRUE_STORY_CHIP+'</span>');
  if(it.format)add(it.format,'<span class="chip">'+esc(it.format)+'</span>');
+ // The finer tags (data/fine-tags.js); one this person's evidence has taught the engine to weight
+ // up is starred like a boosted genre.
+ const tt=(TASTE_MODEL&&TASTE_MODEL.tag)||{};
+ // At most CARD_TAG_MAX of them, the starred ones first, so a film TMDB gave forty keywords does not
+ // bury the card.
+ const tags=(it.tags||[]).map((t,i)=>[t,(tt[t]||0)>=0.5,i]).sort((p,q)=>(q[1]-p[1])||(p[2]-q[2])).slice(0,CARD_TAG_MAX);
+ tags.forEach(([t,up])=>{add(t,'<span class="chip" title="'+(up?'A tag your favorites carry: the engine weights it up':'Tag')+'" style="'+(up?'color:#fbbf24;border-color:#fbbf2455':'color:#94a3b8;border-color:#94a3b833')+'">'+(up?'★ ':'')+esc(t)+'</span>');});
  (it.plats||[]).forEach(p=>add(p,'<span class="chip" style="color:#7dd3fc">'+esc(p)+'</span>'));
  return '<div class="flex flex-wrap gap-1.5">'+out.join('')+'</div>';
 }
@@ -1571,6 +1579,10 @@ let AUTO_CREATOR_BOOST=Object.create(null);
 ALL.forEach(x=>{
  x._gkeys=genreMatchKeys(x,(typeof GENRE_TAXONOMY!=='undefined')?GENRE_TAXONOMY:{});
  x._creators=creatorTokens(x);
+ // The finer tags under its genres (data/fine-tags.js, built by scripts/build-fine-tags.js from
+ // TMDB keywords, OpenLibrary subjects and Wikidata genres): "bank robbery", "boarding school".
+ const ft=(typeof FINE_TAGS!=='undefined'&&FINE_TAGS[x.id])||null;
+ x.tags=ft?ft.map(i=>FINE_TAG_VOCAB[i]):[];
 });
 /* Does this work carry `keyword` as a genre, or as something that inherits from it?
    Looked up through data/genre-taxonomy.js rather than searched for as a substring.
@@ -1762,6 +1774,10 @@ function recomputeTasteScores(){
  // kindLearnKeys, app/scoring.js). Shown in the match breakdown; never the headline reason.
  const ed=eraOf(x),ew=ed==null?0:(TASTE_MODEL.era[eraLabel(ed)]||0);
  if(Math.abs(ew)>=0.3){tasteRaw+=ew;br.push(['era',eraLabel(ed),Math.round(ew*10)/10]);}
+ // The finer tags under its genres (tagFit, app/scoring.js): what tells a bank-robbery film
+ // from a courtroom one when both are Crime.
+ const tg=tagFit(x,TASTE_MODEL);
+ if(Math.abs(tg.fit)>=0.3){tasteRaw+=tg.fit;br.push(['tags',tg.top.join(', '),Math.round(tg.fit*10)/10]);}
  const mw=TASTE_MODEL.medium[x.kind]||0;
  if(Math.abs(mw)>=0.3){tasteRaw+=mw;br.push(['medium',KIND_PLURAL[x.kind]||x.kind,Math.round(mw*10)/10]);}
  /* The six quality boosts below are each scaled by how much that construct characterises THIS
@@ -2012,6 +2028,7 @@ function goatWhy(x){
   if(b[0]==='genre')return 'matches your weighted “'+b[1]+'” genre';
   if(b[0]==='vibe')return 'fits your “'+b[1]+'” vibe';
   if(b[0]==='tone')return 'has the tone of your favorites';
+  if(b[0]==='tags')return 'shares '+b[1].split(', ').slice(0,2).map(t=>'“'+t+'”').join(' and ')+' with your favorites';
   if(b[0]==='near')return b[1]===NEAR_UNNAMED?'is close to what you love most':'is a lot like '+b[1];
   const p=WHY_BY_TYPE[b[0]];
   if(p)return (axis[p.axis]||0)>=AXIS_FAVORED?p.why[0]:p.why[1];
@@ -4832,7 +4849,7 @@ function handleProfileEditClick(btn){
    No longer surfaced in the header (it fell too far behind real changes to be worth showing), but
    kept here as the project's own record. Bump APP_VERSION and add a CHANGELOG entry whenever a
    change is worth remembering; cosmetic tweaks don't need a bump. */
-const APP_VERSION='1.53.3';
+const APP_VERSION='1.54.0';
 // CHANGELOG (the in-app version history) lives in data/changelog.js.
 
 /* ===== Suggestion box: shared Supabase table, visible to everyone =====
@@ -5914,6 +5931,7 @@ var _rzT;window.addEventListener('resize',function(){clearTimeout(_rzT);_rzT=set
  // are rather than only on the scores that fall out the far end of them.
  window.recomputeTasteScores=recomputeTasteScores;window.recomputeProfileDerived=recomputeProfileDerived;
  window.tasteModel=function(){return TASTE_MODEL;};
+ window.cardTagsHTML=cardTagsHTML;window.CARD_TAG_MAX=CARD_TAG_MAX;
  window.genreMatches=genreMatches;
  // The per-card corpus lookups, so the suite can hold their memoized versions to the original
  // full-scan behaviour (see derivedLookups).

@@ -274,16 +274,22 @@ async function measure(page) {
    represented features halved, learned era and medium, creator weight 13 -> 17): the PK Sample's
    median went 2.24% -> 1.41% and its top-2% share 48% -> 56%, the comedy lover's median 6.4% ->
    5.2%. PK median floor 2.7% -> 2.0%, persona median 7.0% -> 6.0% (below the 6.4% it was loosened
-   from), and the wider tastes below got floors of their own. */
-const FLOOR_PCT = { top: 2, pkMedian: 2.0, personaMedian: 6.0, widerMedian: 6.0 };
+   from), and the wider tastes below got floors of their own.
+   Tightened again 2026-12-02 for fine tags (data/fine-tags.js, NOTES.md Phase 56): the PK Sample's
+   top-2% share 56% -> 61% and median 1.41% -> 1.26%; the wider tastes' top-2% share 81% -> 85% and
+   mean 2.1% -> 1.8%, the YA reader's median 4.6% -> 1.2%. PK top-2% floor 50% -> 55%, wider top-2%
+   75% -> 80%, wider mean 2.6% -> 2.2%, every wider median 6% -> 3%. The comedy lover gave back
+   5.2% -> 5.7%, inside its floor: TMDB's mood keywords ("hilarious", "cheerful") lift every comedy
+   alike, and its eight favorites cannot tell them apart. */
+const FLOOR_PCT = { top: 2, pkMedian: 2.0, personaMedian: 6.0, widerMedian: 3.0 };
 
 /* What "the engine works" means, as checks. Floors sit a little under what the engine measures
    today (see the report), so a deliberate tuning change has room to move but a regression that
    loses a real share of the hidden favorites fails. Lower mean percentile is better: 5% means the
    average hidden favorite was in the top twentieth of everything untried. */
 const CHECKS = [
-  ['PK Sample: the engine finds at least 50% of hidden favorites in the top 2% of what is untried (baseline 18%)',
-    m => row(m, 'PK Sample').engine.hitTop2Pct >= 0.50],
+  ['PK Sample: the engine finds at least 55% of hidden favorites in the top 2% of what is untried (baseline 18%)',
+    m => row(m, 'PK Sample').engine.hitTop2Pct >= 0.55],
   ['PK Sample: the engine\'s median hidden favorite ranks in the top 2% of what is untried (baseline ~10%)',
     m => row(m, 'PK Sample').engine.medianPct <= FLOOR_PCT.pkMedian],
   ['PK Sample: hand-set boosts, used as the person uses them, do not make the ranking worse',
@@ -296,11 +302,11 @@ const CHECKS = [
     m => m.cases.filter(c => c.persona).every(c => c.summary.engine.medianPct <= FLOOR_PCT.personaMedian)],
   ['every profile: the engine ranks hidden favorites far above acclaim alone (mean percentile at most half the baseline\'s)',
     m => m.cases.every(c => c.summary.engine.meanPercentile <= c.summary.baseline.meanPercentile / 2)],
-  ['wider tastes: from the rest of their list, at least 75% of thirteen tastes\' hidden favorites land in the top 2% of what is untried',
-    m => wrow(m, 'wider tastes, pooled').hitTop2Pct >= 0.75],
-  ['wider tastes: the average hidden favorite lands in the top 2.6% of what is untried',
-    m => wrow(m, 'wider tastes, pooled').meanPercentile <= 2.6],
-  ['every wider taste, the owned-only shelf included: the typical hidden favorite ranks in the top 6% of what is untried',
+  ['wider tastes: from the rest of their list, at least 80% of thirteen tastes\' hidden favorites land in the top 2% of what is untried',
+    m => wrow(m, 'wider tastes, pooled').hitTop2Pct >= 0.80],
+  ['wider tastes: the average hidden favorite lands in the top 2.2% of what is untried',
+    m => wrow(m, 'wider tastes, pooled').meanPercentile <= 2.2],
+  ['every wider taste, the owned-only shelf included: the typical hidden favorite ranks in the top ' + FLOOR_PCT.widerMedian + '% of what is untried',
     m => m.wider.filter(w => !w.pooled).every(w => w.summary.medianPct <= FLOOR_PCT.widerMedian)],
   ['cross-medium: a games-only player\'s films and books drift no more than ' + CROSS_MEDIUM.maxDrift +
     ' SD from a blank profile\'s on atmospheric dread and ontological complexity, which their evidence says nothing about',

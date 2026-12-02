@@ -3,6 +3,12 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.54.0',date:'2026-12-02',summary:'Matches and suggestions now understand the finer subjects inside each genre, like a bank robbery, a boarding school or a mad scientist, not just “Crime” or “Sci-Fi”.',notes:[
+  'Most titles now carry tags from TMDB (films and TV), OpenLibrary (books) and Wikidata (games). The engine learns which tags your Gold, Silver, Bronze, rated and owned titles share, and suggests untried titles that share them. When a tag is part of the reason, the card says so: “shares ‘bank robbery’ with your favorites”.',
+  'Open a card and its Tags section lists up to twelve of them. A star marks the ones your favorites taught the engine to weight up. Search finds them too: type “bank robbery” or “boarding school”.',
+  'Measured by hiding each favorite and checking where it lands among everything untried, more of the PK Sample’s hidden favorites now reach the top 2% (56% → 61%). Across thirteen test tastes the average one now lands in the top 1.8% instead of the top 2.1%. A young-adult reader’s typical hidden favorite moved from the top 4.6% to the top 1.2%.',
+  'This product uses the TMDB API but is not endorsed or certified by TMDB.'
+ ]},
  {v:'1.53.3',date:'2026-09-28',summary:'The Owned count at the top of the page now updates the moment you own or un-own a title.',notes:[
   'It used to keep the number it had when the page loaded until you reloaded. It now follows every change, including ones synced from another tab or device.'
  ]},

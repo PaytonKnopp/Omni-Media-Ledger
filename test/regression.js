@@ -4933,6 +4933,10 @@ async function runEngineFlow(browser, file) {
       if ((m = clause.match(/^fits your “(.+)” vibe$/))) return pos.some(b => b[0] === 'vibe' && b[1] === m[1]);
       if (clause === 'has the tone of your favorites') return pos.some(b => b[0] === 'tone');
       if (clause === 'is close to what you love most') return pos.some(b => b[0] === 'near');
+      if ((m = clause.match(/^shares “([^”]+)”(?: and “([^”]+)”)? with your favorites$/))) {
+        const named = [m[1], m[2]].filter(Boolean);
+        return pos.some(b => b[0] === 'tags' && named.every(t => b[1].split(', ').includes(t)));
+      }
       if ((m = clause.match(/^is a lot like (.+)$/))) return pos.some(b => b[0] === 'near' && b[1] === m[1]);
       return Object.keys(CONSTRUCT_INFO).some(c => CONSTRUCT_INFO[c].why.includes(clause) && pos.some(b => b[0] === CONSTRUCT_INFO[c].type));
     };
@@ -5088,6 +5092,30 @@ async function runEngineFlow(browser, file) {
   }, [IMMERSIVE_GAMES, COSY_GAMES]);
   checkD('every recommendation list is in GOAT Match sort order, ties included (' + ties.lists + ' lists, ' + ties.tiedPairs + ' tied neighbours)',
     ties.lists === 28 && ties.tiedPairs > 0 && ties.bad.length === 0, ties.bad.slice(0, 5).join(' | '));
+
+  // ---- Fine tags (data/fine-tags.js, NOTES.md Phase 56): every medium carries them, a taste for one
+  // is learned and reaches the untried works that share it, the card names it, and a card never
+  // shows more than CARD_TAG_MAX of them.
+  const fine = await page.evaluate(() => {
+    const kinds = {};
+    window.ALL.forEach(x => { const k = kinds[x.kind] || (kinds[x.kind] = { n: 0, tagged: 0 }); k.n++; if (x.tags.length) k.tagged++; });
+    const robbery = window.ALL.filter(x => x.kind === 'movie' && x.tags.includes('bank robbery')).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const held = robbery[robbery.length - 1], liked = robbery.slice(0, 5).map(x => x.id);
+    return window.__withProfile({ silverTierIds: liked }, () => {
+      const h = window.byId.get(held.id), boost = (h.gmBoosts || []).find(b => b[0] === 'tags');
+      const html = window.cardTagsHTML(h);
+      const most = window.ALL.reduce((m, x) => (x.tags.length > m.tags.length ? x : m));
+      const chips = (window.cardTagsHTML(most).match(/title="(Tag|A tag your favorites carry[^"]*)"/g) || []).length;
+      return { kinds, learned: window.tasteModel().tag['bank robbery'], held: h.title, boost: boost && boost[2], named: boost && boost[1],
+        starred: html.includes('\u2605 bank robbery'), mostTags: most.tags.length, chips, max: window.CARD_TAG_MAX };
+    });
+  });
+  checkD('fine tags reach every medium: at least 70% of films, series and books carry some, and games carry some',
+    ['movie', 'tv', 'book'].every(k => fine.kinds[k].tagged / fine.kinds[k].n >= 0.7) && fine.kinds.game.tagged > 0, JSON.stringify(fine.kinds));
+  checkD('five bank-robbery favorites teach "bank robbery", and an untried bank-robbery film (' + fine.held + ') is lifted by its tags (' + fine.boost + ': ' + fine.named + ')',
+    fine.learned > 0 && fine.boost > 0, JSON.stringify(fine));
+  checkD('its card stars the learned tag in the Tags section', fine.starred);
+  checkD('a card shows at most ' + fine.max + ' fine tags, even for the work with the most (' + fine.mostTags + ')', fine.chips > 0 && fine.chips <= fine.max && fine.mostTags > fine.max);
 
   checkD('no uncaught page errors during the taste-engine flow', pageErrors.length === 0);
   if (pageErrors.length) pageErrors.forEach(e => console.log('     ' + e));
