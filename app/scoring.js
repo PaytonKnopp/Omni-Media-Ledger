@@ -189,6 +189,7 @@ const TASTE_GENRE_SCALE=11,TASTE_VIBE_SCALE=9,TASTE_CREATOR_SCALE=17;
 /* Era and medium tables (eraLearnKeys, kindLearnKeys). Each scale sits in a flat region of the
    sweep: era 4 and 12, medium 4 and 12 all measured close to these. */
 const TASTE_ERA_SCALE=8,TASTE_KIND_SCALE=6,TASTE_ERA_SPILL=0.5;
+const TASTE_TAG_SCALE=5,TASTE_TAG_PER=15;
 /* A favorite tagged "Cosmic Horror" is also evidence about Horror, just weaker evidence -- credit
    the tag's declared ancestors too, at a discount, so specific taste generalises up the taxonomy
    instead of only ever matching its own exact tag. */
@@ -276,7 +277,7 @@ const TASTE_TONE_SCALE=3;
 const TASTE_NEIGHBOR={
  k:2,
  fields:['warmth','comedy','dread','myst','beauty'],
- w:{genre:0.40,tone:0.30,kind:0.10,creator:0.08,era:0.07,vibe:0.05},
+ w:{genre:0.40,tone:0.30,kind:0.10,creator:0.08,era:0.07,vibe:0.05,tag:0.20},
  eraYears:20,
  zMax:4,
  fade:40,
@@ -365,19 +366,28 @@ function neighborFeatures(all,tax){
  // One tone slot per CONSTRUCT, not per field: a game's immersion z lands in its own slot, so it is
  // compared with other games' immersion and never with a film's dread (constructOf, above).
  const C=constructsOf(all,F);
+ // Fine tags are weighted by rarity (log inverse document frequency): sharing "time machine" with a
+ // favorite says more than sharing "murder", which two hundred works carry.
+ const tagDf=new Map();
+ all.forEach(function(x){(x.tags||[]).forEach(function(k){tagDf.set(k,(tagDf.get(k)||0)+1);});});
+ const tagIdf=new Map();
+ tagDf.forEach(function(n,k){tagIdf.set(k,Math.log(all.length/n));});
  const feats=all.map(function(x){
   const g=[];genreLearnKeys(x,tax).forEach(function(w,k){g.push([code('g:'+k),w]);});
   g.sort(function(p,q){return p[0]-q[0];});
   const gk=new Int32Array(g.length),gw=new Float64Array(g.length);let gTotal=0;
   g.forEach(function(e,i){gk[i]=e[0];gw[i]=e[1];gTotal+=e[1];});
   const cr=Int32Array.from(new Set(creatorTokens(x).map(function(n){return code('c:'+n);}))).sort();
+  const t=((x.tags)||[]).map(function(k){return [code('t:'+k),tagIdf.get(k)||0];}).sort(function(p,q){return p[0]-q[0];});
+  const tk=new Int32Array(t.length),tw=new Float64Array(t.length);let tTotal=0;
+  t.forEach(function(e,i){tk[i]=e[0];tw[i]=e[1];tTotal+=e[1];});
   const tz=new Float64Array(C.length).fill(NaN);
   F.forEach(function(f){
    const st=stats[x.kind]&&stats[x.kind][f],v=x[f];
    if(!st||typeof v!=='number'||!isFinite(v))return;
    const z=(v-st.m)/st.sd;tz[C.indexOf(constructOf(x.kind,f))]=z<-2?-2:z>2?2:z;
   });
-  return {id:x.id,kind:code('k:'+x.kind),year:x.year||0,vibe:x.vibe?code('v:'+x.vibe):-1,gk:gk,gw:gw,gTotal:gTotal,cr:cr,tz:tz};
+  return {id:x.id,kind:code('k:'+x.kind),year:x.year||0,vibe:x.vibe?code('v:'+x.vibe):-1,gk:gk,gw:gw,gTotal:gTotal,tk:tk,tw:tw,tTotal:tTotal,cr:cr,tz:tz};
  });
  _nbFeatCache={all:all,n:all.length,tax:tax,feats:feats};
  return feats;
@@ -392,6 +402,19 @@ function neighborSim(a,b){
   else if(p<q)i++;else j++;
  }
  const union=a.gTotal+b.gTotal-inter;
+ const genre=union>0?inter/union:0;
+ // The same over fine tags. Where either work has none (no catalogue tagged it), the genre overlap
+ // stands in, so an untagged work is neither helped nor hurt against tagged ones.
+ let tag=genre;
+ if(a.tTotal>0&&b.tTotal>0){
+  let ti=0;
+  for(let i=0,j=0;i<a.tk.length&&j<b.tk.length;){
+   const p=a.tk[i],q=b.tk[j];
+   if(p===q){ti+=a.tw[i]<b.tw[j]?a.tw[i]:b.tw[j];i++;j++;}
+   else if(p<q)i++;else j++;
+  }
+  tag=ti/(a.tTotal+b.tTotal-ti);
+ }
  let d2=0,n=0;
  for(let i=0;i<a.tz.length;i++){const d=a.tz[i]-b.tz[i];if(d===d){d2+=d*d;n++;}}
  let creator=0;
@@ -401,7 +424,7 @@ function neighborSim(a,b){
   if(p<q)i++;else j++;
  }
  const dy=a.year>b.year?a.year-b.year:b.year-a.year;
- return W.genre*(union>0?inter/union:0)+W.tone*(n?1/(1+d2/n):0)+W.kind*(a.kind===b.kind?1:0)
+ return W.genre*genre+W.tag*tag+W.tone*(n?1/(1+d2/n):0)+W.kind*(a.kind===b.kind?1:0)
   +W.creator*creator+W.era*(dy<ERA_DECAY.length?ERA_DECAY[dy]:0)+W.vibe*(a.vibe>=0&&a.vibe===b.vibe?1:0);
 }
 /* exp(-years/eraYears) for 0..400 years apart; beyond that the era term is nil anyway. */
@@ -566,6 +589,24 @@ function kindLearnKeys(x){
  const m=new Map();
  if(x&&x.kind)m.set(x.kind,1);
  return m;
+}
+/* Fine tags (data/fine-tags.js): the finer-grained subjects under a work's genres. Learned at full
+   weight per tag, but summed per work with tagFit() below at sqrt(TASTE_TAG_PER/n) each, so a film
+   TMDB gave forty keywords is not lifted further than one it gave eight just for having more. */
+function tagLearnKeys(x){
+ const m=new Map();
+ ((x&&x.tags)||[]).forEach(function(k){m.set(k,1);});
+ return m;
+}
+function tagFit(x,model){
+ const t=(x&&x.tags)||[],learned=model&&model.tag;
+ if(!t.length||!learned)return {fit:0,top:[]};
+ const w=Math.min(1,Math.sqrt(TASTE_TAG_PER/t.length));
+ let fit=0;const hits=[];
+ t.forEach(function(k){const v=learned[k];if(v){fit+=v*w;hits.push([k,v]);}});
+ hits.sort(function(p,q){return (Math.sign(fit)*(q[1]-p[1]))||(p[0]<q[0]?-1:1);});
+ // The tags that argue the way the total does, strongest first, to name on the card.
+ return {fit:fit,top:hits.filter(function(h){return (h[1]>0)===(fit>0);}).slice(0,3).map(function(h){return h[0];})};
 }
 function vibeLearnKeys(x){
  const m=new Map();
@@ -734,6 +775,7 @@ function buildTasteModel(all,opts){
   era:buildTable(eraLearnKeys,TASTE_ERA_SCALE),
   medium:buildTable(kindLearnKeys,TASTE_KIND_SCALE),
   creator:buildTable(creatorLearnKeys,TASTE_CREATOR_SCALE),
+  tag:buildTable(tagLearnKeys,TASTE_TAG_SCALE),
   axis:axis,axisMul:axisMul
  };
 }

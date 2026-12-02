@@ -225,6 +225,34 @@ validation until they are routed — that is the point.
 
 ---
 
+## Phase T — Fine tags: the finer subjects under each work's genres
+
+`data/fine-tags.js` is generated: never edit it by hand. It holds tags like "bank robbery",
+"boarding school" and "walking simulator", which the taste engine learns from and closeness compares on.
+Cards show them and search finds them (NOTES.md Phase 56). One source per medium, applied to every
+work in it, fetched by `scripts/fetch-tags.js`:
+
+| Medium     | Source                                                     | Evidence file                        |
+|------------|------------------------------------------------------------|--------------------------------------|
+| Film, TV   | TMDB keywords, resolved from each record's IMDb id         | `evidence/tags-film-tv-<date>.json`  |
+| Books      | OpenLibrary subjects, matched on title and first author     | `evidence/tags-book-<date>.json`     |
+| Games      | Wikidata genre (P136) and main subject (P921)               | `evidence/tags-game-<date>.json`     |
+
+```
+NODE_USE_ENV_PROXY=1 node scripts/fetch-tags.js --medium film-tv --out evidence/tags-film-tv-<date>.json
+node scripts/fetch-tags.js --medium book --out evidence/tags-book-<date>.json      # ~40 min, rate-limited
+node scripts/fetch-tags.js --medium game --out evidence/tags-game-<date>.json
+node scripts/build-fine-tags.js            # --report prints the vocabulary with counts
+```
+
+`build-fine-tags.js` reads the newest pack of each medium. It folds the three catalogues'
+spellings onto one (`ALIAS`, plurals). It drops bookkeeping (`NOISE`), decades, and anything that
+is already a corpus genre, since the genre table learns those. It keeps a book subject only when
+film, TV or games also use it, or when it is one of the few book-only audience tags (`BOOK_ONLY`).
+It keeps tags carried by 3 or more works and by at most 6% of the corpus. To overrule a wrong source
+tag, add it to `DISPUTED` with the reason. `npm run test-fast` fails if the data file is stale.
+TMDB data needs the attribution line, which the data file carries.
+
 ## Phase C — Scores (the judgements)
 
 ### C1. Build the calibration set — this is the step that makes everything after it defensible

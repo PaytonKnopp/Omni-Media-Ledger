@@ -23,7 +23,7 @@ function check(label, cond) {
 // The corpus and the module load exactly as the page loads them: classic scripts in one scope.
 const ctx = { console };
 vm.createContext(ctx);
-for (const f of ['data/movies.js', 'data/tv.js', 'data/games.js', 'data/books.js', 'app/search.js']) {
+for (const f of ['data/movies.js', 'data/tv.js', 'data/games.js', 'data/books.js', 'data/fine-tags.js', 'app/search.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^const /gm, 'var '), ctx, { filename: f });
 }
 const ALL = [].concat(ctx.movies, ctx.tvShows, ctx.videoGames, ctx.books);
@@ -32,7 +32,8 @@ const fieldsOf = x => ({
   title: x.title,
   creator: x.creator,
   other: [x.studio, x.networkStreamer, x.publisher, (x.platformAvailability || []).join(' '),
-    (x.genres || []).join(' '), (x.contextTags || {}).vibeTime, String(x.year)],
+    (x.genres || []).join(' '), (x.contextTags || {}).vibeTime, String(x.year),
+    (ctx.FINE_TAGS[x.id] || []).map(i => ctx.FINE_TAG_VOCAB[i]).join(' ')],
 });
 
 const t0 = Date.now();
@@ -78,11 +79,13 @@ check('"godf" (typing, not finished) already finds The Godfather', has('godf', '
 
 console.log('\n=== search: typos ===');
 check('"godfater" finds The Godfather', has('godfater', 'The Godfather'));
+check('a fine tag is searchable: "bank robbery" (a TMDB keyword in data/fine-tags.js) finds Heat', has('bank robbery', 'Heat'));
 check('"kubrik" finds Kubrick\'s films', has('kubrik', '2001: A Space Odyssey'));
 check('"villanueve" (two edits) finds Denis Villeneuve\'s films', has('villanueve', 'Arrival'));
 // Every searchable field of a raw record, folded, for asserting what a hit actually contains.
 const hay = x => fold([x.title, x.creator, x.studio, x.networkStreamer, x.publisher, (x.platformAvailability || []).join(' '),
-  (x.genres || []).join(' '), (x.contextTags || {}).vibeTime, String(x.year)].join(' '));
+  (x.genres || []).join(' '), (x.contextTags || {}).vibeTime, String(x.year),
+  (ctx.FINE_TAGS[x.id] || []).map(i => ctx.FINE_TAG_VOCAB[i]).join(' ')].join(' '));
 check('a word that matches exactly is never widened by typo matching (every "dune" hit really contains "dune")',
   run('dune').every(h => hay(h.x).indexOf('dune') >= 0));
 check('a short word gets no typo budget (every "tar" hit has a word starting with "tar", none is "war"/"car")',

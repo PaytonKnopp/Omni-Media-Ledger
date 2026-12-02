@@ -58,7 +58,9 @@ function latestFilmTvEvidence() {
 function bookSubjects() {
   const tags = new Map();
   for (const f of fs.readdirSync(path.join(ROOT, 'evidence')).sort()) {
-    if (!f.endsWith('.json')) continue;
+    // Substance packs only: the fine-tag packs (tags-*.json, scripts/build-fine-tags.js) are a
+    // different, uncorroborated source with a rule of their own.
+    if (!f.endsWith('.json') || f.startsWith('tags-')) continue;
     let pack;
     try { pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence', f), 'utf8')); } catch (e) { continue; }
     if (!pack || !Array.isArray(pack.works)) continue;

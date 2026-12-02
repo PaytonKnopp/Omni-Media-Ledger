@@ -2250,6 +2250,51 @@ PK median 2.7% -> 2.0%, persona median 7.0% -> 6.0%, personas' mean 4% -> 3%, cr
 precondition had been failing on master (nothing ran the browser suite to notice). It now checks the
 best-matching untried book whose Literary weights are below zero.
 
+## Phase 56 — Finer genre tags: the subjects under the genres, learned and compared
+
+**Why.** Phase 55 left one clear gap: the engine could tell a crime film from a comedy, but not a
+bank-robbery film from a courtroom drama, because the corpus's genre lists stop at "Crime". Below
+the genres, the catalogues already know far more.
+
+**The data.** `scripts/fetch-tags.js` fetched TMDB keywords for every film and series by IMDb id
+(2,624 / 2,664 films, 504 / 507 series), OpenLibrary subjects for books (2,181 / 2,466 matched on
+title and author), and Wikidata genres and subjects for games (589 / 631). The packs are committed
+under `evidence/tags-*-2026-12-02.json` (keywords and subject labels only, no prose).
+`scripts/build-fine-tags.js` turns them into `data/fine-tags.js`: one vocabulary of 3,747 tags on
+5,249 of 6,268 works, stored as indexes. It folds the three sources' spellings together
+("Dystopias", "dystopian video game"). It drops bookkeeping ("duringcreditsstinger", "Accessible
+book"), decades, and anything that is already a corpus genre, since those would be learned twice.
+OpenLibrary's subjects needed the strictest rule. They are shelf marks in a dozen languages, so a
+book subject is kept only when film, TV or games also use it, plus "young adult", "children's",
+"humor" and a few other book-only forms. Games carry the fewest tags (254 works): Wikidata's game
+genres are mostly genres the corpus already has.
+
+**The engine (app/scoring.js, app/ledger-app.js).**
+- *A learned tag table* (`tagLearnKeys`, `TASTE_TAG_SCALE` 5), built like every other table. It is
+  summed per work by `tagFit` at `sqrt(15/n)` per tag, so tag-rich works are not favored for their
+  count. It shows in the breakdown as a Tags chip naming up to three tags, and as a reason ("shares
+  'bank robbery' and 'fbi agent' with your favorites").
+- *Fine-tag overlap in closeness* (`neighborSim`, weight 0.20): weighted Jaccard over tags weighted
+  by inverse document frequency. Where either work has no tags, the genre overlap stands in, so an
+  untagged work is neither helped nor hurt.
+- *Cards and search.* A card's Tags section lists up to 12 fine tags (`CARD_TAG_MAX`), starring the
+  ones this person's favorites taught the engine to weight up. Omni-Search matches them, so
+  "bank robbery" finds Heat.
+A saturating cap on the tag sum (3, 4, 5) measured worse on every profile and was not kept.
+
+**Measured** (`npm run rec-quality`, before -> after):
+- PK Sample: top 2% 0.556 -> 0.611, median 1.41% -> 1.26%, mean 5.8% -> 5.6%.
+- Wider tastes pooled: top 2% 0.81 -> 0.85, mean 2.1% -> 1.8%.
+- YA reader median 4.6% -> 1.2%; thriller reader mean 3.7% -> 2.5%; horror median 0.93% -> 0.45%.
+- Cross-medium book-complexity drift 0.54 -> 0.30 SD.
+- Costs, all inside their floors: comedy lover 5.2% -> 5.7% (TMDB's mood keywords lift every
+  comedy alike); cosy-games median 0.35% -> 0.49%.
+
+Floors were tightened to the new results: PK top 2% 50% -> 55%, wider top 2% 75% -> 80%, wider mean
+2.6% -> 2.2%, every wider median 6% -> 3%. The taste-engine regression flow checks four things:
+tags reach every medium, a tag taste is learned and lifts an untried work, the card stars it, and the
+card cap holds. Its reason-line audit also understands the tags clause.
+
 ## Ideas / next steps
 
 Roughly in order of value:
