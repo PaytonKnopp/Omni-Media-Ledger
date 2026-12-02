@@ -2963,6 +2963,14 @@ async function runTabFiltersFlow(browser, file) {
     dosOpen.dots === dosCard.works && dosOpen.rows === dosCard.works && dosOpen.decades > 1, JSON.stringify(dosOpen) + ' vs ' + dosCard.works);
   check('every Directors Pantheon card says its filmography is complete', dosCard.complete &&
     await page.evaluate(() => directorsPantheon.every(d => !!d.filmographyChecked)));
+  check('every Authors Pantheon and Gaming Auteurs entry carries its essential-works date', await page.evaluate(() =>
+    authorsPantheon.every(a => !!a.worksChecked) && gamingAuteurs.every(a => !!a.worksChecked)));
+  check('every creator card front shows its career strip and the summary line counts the cards', await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('#creatorGrid .flip'));
+    const multi = cards.filter(c => +c.querySelector('.text-2xl').textContent > 1);
+    return multi.length > 0 && multi.every(c => c.querySelector('svg rect')) &&
+      new RegExp('^' + cards.length + ' creators').test(document.getElementById('creatorSummary').textContent);
+  }));
   await page.click('#crDosSort button[data-v="gm"]');
   await settle(page);
   const dosRanked = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorDossier .crRow')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10)));

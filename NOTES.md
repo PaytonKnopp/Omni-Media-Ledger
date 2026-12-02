@@ -2162,6 +2162,40 @@ Checks for all of it are in the tab-filters flow.
 Still red on master and here, untouched: the taste-engine flow's precondition that the PK Sample
 leaves *Blood Meridian* untried (the 2026-11-30 sample refresh tried it).
 
+## Phase 54 — Every author's and auteur's essential works, and one standard across all three pantheons
+
+**The data.** The Authors Pantheon and Gaming Auteurs now hold every work worth having, chosen by
+judgement rather than exhaustively: an author's novels, major story collections and significant
+non-fiction (all 41 Discworld novels, the rest of The Expanse, Sandman vols 2-10, Murakami's novels,
+Borges's Ficciones and The Aleph); an auteur's games as director, designer or creative lead, not every
+minor producer credit. 473 books (b2026-b2498) and 118 games (g524-g641). Books were confirmed against
+OpenLibrary (462 matched to a work key; OpenLibrary's first-publish years and page counts proved too
+noisy to adopt, so year is original publication and pages/publisher the standard edition, `facts:
+estimated`). Games were confirmed against Wikidata (110 by label and year within one). 44 existing
+games were re-credited to their auteur in the corpus's "Studio (Person)" form, so Zelda, Mario, Resident
+Evil, StarCraft and Valve's catalogue reach the right card without breaking studio-name boosts; nine
+auteurs who had no works now have them (Rand Miller, Jordan Mechner, Yu Suzuki, Peter Molyneux, ...).
+Pen names became pantheon aliases: Richard Bachman for Stephen King, Iain Banks for Iain M. Banks.
+Receipts: `evidence/pantheon-essential-works-2026-12-02.json`. Authors and auteurs carry `worksChecked`.
+
+**Measured.** The new books were judged on a slightly different scale from the corpus (against the
+same authors' existing books: dread -16, beauty -13, warmth +10), so each field was shifted once onto
+the gate's own model before commit (complexity and idea density -14, warmth -5, prose -4, beauty
++9; idea density also corrected per genre where the block sat 1.5+ off, which had been lifting the
+Fantasy/Sci-Fi/Mystery coefficients). Games' immersion +6. Gate: King's beauty run `corrected` (judged
+41-56 against the corpus's own King at 65-82); five runs reviewed `real` (golden-age SF and children's
+prose, Vonnegut's and Pratchett's comedy). The stale idea-density entry b1009-b1232 was re-reviewed as
+b1008-b1395 `real`: what reads low there is popular and children's fiction (Eragon 30, Twilight 12),
+correctly. test/composition.js's planted window moved from b1313 to b1360, out of that stretch, so it
+measures the detector rather than the neighbourhood. `rec-quality`, every check passing: PK hit@100
+0.463 -> 0.481, PK median 2.59% -> 2.24%, personas pooled hit@100 0.607 -> 0.643, the comedy lover
+6.74% -> 6.39%, the cosy-games player hit@100 0.667 -> 0.833.
+
+**The tab.** All three pantheons share one standard: a green completeness badge (Complete filmography /
+Essential bibliography / Essential games), a career strip on every card front (one tick per work by
+year, taller for a higher match, green owned, gold for Gold favorites), and a summary line over the
+grid counting creators, works and ownership.
+
 ## Ideas / next steps
 
 Roughly in order of value:
