@@ -3,6 +3,14 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.55.0',date:'2026-12-02',summary:'Creator Archives now opens on Best Overall like the Global Controller, adds GOAT Match, shows each creator’s top three works and the best one you don’t own yet, and has an All tab for every creator at once.',notes:[
+  'Every creator gets two scores, each the average of their top three works: Best Overall (critics, audience and craft, as in the Global Controller) and your GOAT Match. Best Overall is the default sort, and GOAT Match is one click away. The score you sort by is the big number on the card, with the three works behind it listed underneath.',
+  '“Next to collect” on every card names the best work by that creator you don’t own yet. Sort by Best next to collect to see whose come first. Two more new sorts: Most works you’d love (85+) and Most tried by you.',
+  'New filters: Match (80+, 85+, 90+), and a You filter that includes ★ Has a Gold favorite, Tried some and ✦ Untried. Combine Untried with Match 85+ to find creators you’d probably love but haven’t touched yet.',
+  'The new All tab puts directors, authors and gaming auteurs in one grid, so you can rank your favorite creators across every medium.',
+  'Cards now show how many works you’ve tried, how many are at 85+ and how many are Gold favorites. The career strip underlines each creator’s peak era in gold.',
+  '“Curated order” and “Most left to collect” are gone, and ties now fall back to GOAT Match (or Best Overall when you sort by GOAT Match). The search scope buttons only appear while you search.'
+ ]},
  {v:'1.54.0',date:'2026-12-02',summary:'Matches and suggestions now understand the finer subjects inside each genre, like a bank robbery, a boarding school or a mad scientist, not just “Crime” or “Sci-Fi”.',notes:[
   'Most titles now carry tags from TMDB (films and TV), OpenLibrary (books) and Wikidata (games). The engine learns which tags your Gold, Silver, Bronze, rated and owned titles share, and suggests untried titles that share them. When a tag is part of the reason, the card says so: “shares ‘bank robbery’ with your favorites”.',
   'Open a card and its Tags section lists up to twelve of them. A star marks the ones your favorites taught the engine to weight up. Search finds them too: type “bank robbery” or “boarding school”.',

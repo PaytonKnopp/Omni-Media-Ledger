@@ -2870,10 +2870,26 @@ async function runTabFiltersFlow(browser, file) {
 
   // Creator Archives: scope, sort, % owned, and the view-in-Controller jump all work.
   await goto('creators');
+  // The search-scope buttons only mean something while there is a search, so they only show then.
+  const scopeShown = () => page.evaluate(() => document.getElementById('creatorSearchScope').offsetParent !== null);
+  const scopeIdle = await scopeShown();
+  await page.fill('#creatorSearch', 'an');
+  await settle(page);
+  const scopeSearching = await scopeShown();
+  check('Creator Archives: the search scope shows only while searching', !scopeIdle && scopeSearching);
   await page.click('[data-scope="authors"]');
   await settle(page);
-  const authorsOnlyCount = await page.evaluate(() => document.querySelectorAll('#creatorGrid > div').length);
-  check('Creator Archives scoped to Authors shows a card grid', authorsOnlyCount > 0 && authorsOnlyCount <= 50);
+  const authorsOnly = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorGrid .flip')).map(c => c.querySelector('.lbl').textContent));
+  check('Creator Archives: a search scoped to Authors shows only authors',
+    authorsOnly.length > 0 && authorsOnly.length <= 50 && authorsOnly.every(l => /Author/.test(l)), authorsOnly.join(' | '));
+  await page.click('[data-scope="all"]');
+  await page.fill('#creatorSearch', '');
+  await settle(page);
+  const crDefault = await page.evaluate(() => ({ sort: document.getElementById('creatorSortSel').value,
+    overall: Array.from(document.querySelectorAll('#creatorGrid .flip .crOverall')).map(e => +e.textContent) }));
+  check('Creator Archives: opens on Best Overall, highest first, like the Global Controller',
+    crDefault.sort === 'overall' && crDefault.overall.length > 1 && crDefault.overall.every((v, i) => i === 0 || crDefault.overall[i - 1] >= v),
+    crDefault.sort + ' ' + crDefault.overall.join(','));
   await page.selectOption('#creatorSortSel', 'az');
   await settle(page);
   const ownedPctVisible = await page.evaluate(() =>
@@ -2889,8 +2905,6 @@ async function runTabFiltersFlow(browser, file) {
   });
   check('clicking a creator\'s "View in Controller" jumps to the Global Controller', jumpWorked);
   await goto('creators');
-  await page.click('[data-scope="all"]');
-  await settle(page);
 
   // Creator Archives career + collection filters stack, and the "then by" sort breaks ties.
   const creatorView = () => page.evaluate(() => {
@@ -2900,12 +2914,59 @@ async function runTabFiltersFlow(browser, file) {
       n: cards.length,
       allPrime: cards.every(c => /In their prime/.test(c.textContent)),
       allWorking: cards.every(c => /Present/.test(c.textContent)),
-      allOwnSome: cards.every(c => /^[1-9]\d*\//.test((c.querySelector('.tabular-nums') || {}).textContent || '')),
+      allOwnSome: cards.every(c => /^[1-9]\d*\//.test((c.querySelector('.crOwned') || {}).textContent || '')),
+      allUntried: cards.every(c => /^0 tried/.test((c.querySelector('.crTried') || {}).textContent || '')),
+      match: cards.map(c => +c.querySelector('.crMatch').textContent),
+      match90: +(document.querySelector('#creatorMatchSeg [data-match="90"] .crN') || {}).textContent,
       working: careerN('working'), prime: careerN('prime'), legacy: careerN('legacy'),
       reset: !document.getElementById('creatorReset').classList.contains('hidden'),
     };
   });
+  // (The checks above left it on A–Z.)
+  await page.selectOption('#creatorSortSel', 'gm');
+  await settle(page);
   const crAll = await creatorView();
+  check('Creator Archives: the GOAT Match sort ranks the card\'s big number highest first',
+    crAll.match.length > 1 && crAll.match.every((v, i) => i === 0 || crAll.match[i - 1] >= v), crAll.match.join(','));
+  check('Creator Archives: the sort offers GOAT Match and no "Curated order"', await page.evaluate(() => {
+    const opts = Array.from(document.querySelectorAll('#creatorSortSel option, #creatorThenSel option')).map(o => o.textContent);
+    return document.getElementById('creatorSortSel').value === 'gm' && opts.some(t => /GOAT Match/.test(t)) && !opts.some(t => /Curated/.test(t));
+  }));
+  check('Creator Archives: links using retired sorts land on their replacements', await page.evaluate(() =>
+    creatorSortKey('rating') === 'gm' && creatorSortKey('unowned') === 'next' && creatorSortKey('default') === 'overall' &&
+    creatorThenKey('default') === 'none' && creatorThenKey('rating') === 'gm'));
+  // Each card's GOAT Match is the average of the three works listed under it.
+  check('Creator Archives: a card\'s GOAT Match is the average of the top three it lists', await page.evaluate(() =>
+    Array.from(document.querySelectorAll('#creatorGrid .flip')).slice(0, 8).every(c => {
+      const rows = Array.from(c.querySelectorAll('.crTop > div')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10));
+      return rows.length >= 1 && rows.length <= 3 && Math.round(rows.reduce((a, b) => a + b, 0) / rows.length) === +c.querySelector('.crMatch').textContent;
+    })));
+  await page.click('#creatorMatchSeg [data-match="90"]');
+  await settle(page);
+  const crM90 = await creatorView();
+  check('Creator Archives: Match 90+ shows only creators at 90 or more, as many as its count says',
+    crM90.n > 0 && crM90.n === crAll.match90 && crM90.match.every(v => v >= 90) && crM90.reset, JSON.stringify(crM90.match));
+  await page.click('#creatorMatchSeg [data-match="all"]');
+  await page.selectOption('#creatorOwnSel', 'untried');
+  await settle(page);
+  const crUntried = await creatorView();
+  check('Creator Archives: "Untried" shows only creators with nothing tried', crUntried.n < crAll.n && crUntried.allUntried);
+  await page.selectOption('#creatorOwnSel', 'all');
+  await page.selectOption('#creatorSortSel', 'next');
+  await settle(page);
+  const crNext = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorGrid .crNext')).map(r =>
+    r.lastElementChild && /^\d/.test(r.lastElementChild.textContent) ? +r.lastElementChild.textContent : -1));
+  check('Creator Archives: Best next to collect orders by each card\'s next pick, complete sets last',
+    crNext.length === crAll.n && crNext.every((v, i) => i === 0 || crNext[i - 1] >= v), crNext.join(','));
+  await page.selectOption('#creatorSortSel', 'gm');
+  await page.click('#creatorSeg [data-tab="all"]');
+  await settle(page);
+  const crEvery = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorGrid .flip')).map(c => c.querySelector('.lbl').textContent));
+  const crTotal = await page.evaluate(() => directorsPantheon.length + authorsPantheon.length + gamingAuteurs.length);
+  check('Creator Archives: the All tab shows all three pantheons together',
+    crEvery.length === crTotal && ['Director', 'Author', 'Auteur'].every(k => crEvery.some(l => l.indexOf(k) >= 0)), crEvery.length + ' of ' + crTotal);
+  await page.click('#creatorSeg [data-tab="directors"]');
+  await settle(page);
   await page.click('#creatorCareerSeg [data-career="prime"]');
   await settle(page);
   const crPrime = await creatorView();
@@ -2924,7 +2985,7 @@ async function runTabFiltersFlow(browser, file) {
   await settle(page);
   const crTies = await page.evaluate(() => Array.from(document.querySelectorAll('#creatorGrid .flip')).map(c => ({
     name: c.getAttribute('aria-label').replace('Flip card for ', ''),
-    owned: parseInt((c.querySelector('.tabular-nums') || {}).textContent, 10),
+    owned: parseInt((c.querySelector('.crOwned') || {}).textContent, 10),
   })));
   check('Creator Archives: Most owned, then A–Z orders ties alphabetically',
     crTies.length > 1 && crTies.every((c, i) => i === 0 || crTies[i - 1].owned > c.owned ||
@@ -2933,7 +2994,7 @@ async function runTabFiltersFlow(browser, file) {
   await settle(page);
   const crReset = await creatorView();
   check('Creator Archives: Reset clears the filters and the sort', crReset.n === crAll.n && !crReset.reset &&
-    await page.evaluate(() => document.getElementById('creatorSortSel').value === 'works' && document.getElementById('creatorThenSel').value === 'none'));
+    await page.evaluate(() => document.getElementById('creatorSortSel').value === 'overall' && document.getElementById('creatorThenSel').value === 'none'));
 
   // Creator Archives: a card flips from the keyboard (it once had two Enter handlers that cancelled out).
   const kbFlip = [];
@@ -2948,8 +3009,8 @@ async function runTabFiltersFlow(browser, file) {
   // row each), re-orders and filters, closes on Esc, and a row jumps into the Controller.
   const dosCard = await page.evaluate(() => {
     const c = document.querySelector('#creatorGrid .flip');
-    return { name: c.getAttribute('aria-label').replace('Flip card for ', ''), works: +c.querySelector('.text-2xl').textContent,
-      complete: /Complete filmography/.test(c.textContent) };
+    return { name: c.getAttribute('aria-label').replace('Flip card for ', ''), works: +/\/(\d+)/.exec(c.querySelector('.crOwned').textContent)[1],
+      complete: /Complete filmography/.test((c.querySelector('.crComplete') || {}).title || '') };
   });
   await page.click('#creatorGrid .flip .crDossierBtn');
   await settle(page);
@@ -2967,7 +3028,7 @@ async function runTabFiltersFlow(browser, file) {
     authorsPantheon.every(a => !!a.worksChecked) && gamingAuteurs.every(a => !!a.worksChecked)));
   check('every creator card front shows its career strip and the summary line counts the cards', await page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('#creatorGrid .flip'));
-    const multi = cards.filter(c => +c.querySelector('.text-2xl').textContent > 1);
+    const multi = cards.filter(c => +/\/(\d+)/.exec(c.querySelector('.crOwned').textContent)[1] > 1);
     return multi.length > 0 && multi.every(c => c.querySelector('svg rect')) &&
       new RegExp('^' + cards.length + ' creators').test(document.getElementById('creatorSummary').textContent);
   }));
