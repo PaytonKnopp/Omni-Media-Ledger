@@ -76,7 +76,10 @@ function buildSearchIndex(items,fieldsOf){
   for(let i=0;i+1<cw.length;i++)add(cw[i]+cw[i+1],d,1);
   const other=(f.other||[]).map(foldSearchText).filter(Boolean);
   other.forEach(function(s){s.split(' ').forEach(function(w){add(w,d,2);});});
-  docs[d]={title:tw.join(' '),creator:cw.join(' '),other:other};
+  // A trailing "(1984)" or "(Nolan)" only tells two same-named works apart, so "Dune" is as exact a
+  // hit for "Dune (1984)" as for "Dune".
+  const bare=typeof f.title==='string'&&/\s\([^()]+\)$/.test(f.title)?searchWords(f.title.replace(/\s\([^()]+\)$/,'')).join(' '):null;
+  docs[d]={title:tw.join(' '),bare:bare,creator:cw.join(' '),other:other};
  });
  return {vocab:vocab,words:Array.from(vocab.keys()),docs:docs,cache:new Map()};
 }
@@ -86,7 +89,7 @@ function hasSearchPhrase(field,phrase){return !!field&&(' '+field).indexOf(' '+p
 
 /* Every item matching every word of `query`, as a Map of item index -> relevance bucket (lower is
    better), or null when the query has no words at all (no search):
-     0  the title is exactly the query
+     0  the title is exactly the query (ignoring a trailing disambiguator such as "(1984)")
      1  the title starts with the query
      2  the title holds the query as a phrase, or every word whole or as the start of a word
      3  every word is in the title, some only inside a word or through a typo
@@ -156,7 +159,7 @@ function collectSearchHits(ix,qf,perToken,phrases){
 }
 function searchBucket(doc,qf,info){
  const whole=function(v){return v[1]<=1;};
- if(doc.title===qf)return 0;
+ if(doc.title===qf||doc.bare===qf)return 0;
  if(doc.title.startsWith(qf))return 1;
  if(hasSearchPhrase(doc.title,qf)||info.every(function(v){return v[0]===0&&whole(v);}))return 2;
  if(info.every(function(v){return v[0]===0;}))return 3;
