@@ -14,12 +14,38 @@
 var creatorTaste=null;
 function creatorPersonal(){try{return creatorTaste?!!creatorTaste().personal:true;}catch(e){return true;}}
 function matchWordC(){return creatorPersonal()?'Match':'Score';}
-function worksFor(name,ALL){return ALL.filter(x=>x.creator.includes(name)).sort((a,b)=>(b.gm-a.gm)||((b.myRating==null?-1:b.myRating)-(a.myRating==null?-1:a.myRating))||((b.gmAlgo||0)-(a.gmAlgo||0))||(b.crit-a.crit)||(b.year-a.year)||a.title.localeCompare(b.title));}
+// A pantheon member's credit spellings: the name, plus any aliases a work may be credited under
+// (Joel Coen's solo Tragedy of Macbeth belongs on the "Joel & Ethan Coen" card). Built once.
+var PANTHEON_SPELLINGS=null;
+function creatorSpellings(name){
+ if(!PANTHEON_SPELLINGS){
+  PANTHEON_SPELLINGS=new Map();
+  [directorsPantheon,authorsPantheon,gamingAuteurs].forEach(function(list){(list||[]).forEach(function(c){PANTHEON_SPELLINGS.set(c.name,[c.name].concat(c.aliases||[]));});});
+ }
+ return PANTHEON_SPELLINGS.get(name)||[name];
+}
+// Does a work's credit (or a release's creative lead) name this creator, under any spelling?
+function creditMatches(credit,name){
+ if(!credit)return false;
+ var n=creatorSpellings(name);
+ for(var i=0;i<n.length;i++)if(credit.indexOf(n[i])>=0)return true;
+ return false;
+}
+function worksFor(name,ALL){return ALL.filter(x=>creditMatches(x.creator,name)).sort((a,b)=>(b.gm-a.gm)||((b.myRating==null?-1:b.myRating)-(a.myRating==null?-1:a.myRating))||((b.gmAlgo||0)-(a.gmAlgo||0))||(b.crit-a.crit)||(b.year-a.year)||a.title.localeCompare(b.title));}
 // A creator's headline match: the mean of their top three ledger works (all of them if fewer).
 // A plain average over every entry punishes a prolific creator for their weaker films and lets a
 // single high-scoring work outrank a deep body of favorites; the top three reads as "how much of
 // this person's work do I love". worksFor is already sorted best-first.
 function topMatchFor(name,ALL){const t=worksFor(name,ALL).slice(0,3);return t.length?(t.reduce(function(s,w){return s+w.gm;},0)/t.length):-1;}
+function tabKey(tab){return tab===true?'directors':(tab===false?'auteurs':tab);}
+function dossierBtn(c,tab,accent){
+ return '<button type="button" class="crDossierBtn text-[10.5px] font-semibold rounded-md px-2 py-0.5 border hover:brightness-125" style="color:'+accent+';border-color:'+accent+'55;background:'+accent+'14" data-name="'+esc(c.name)+'" data-tab="'+tabKey(tab)+'" title="Open '+esc(c.name)+'’s dossier: career chart, stats and the full filmography">Dossier ⤢</button>';
+}
+// Directors whose every credited feature film is on the ledger carry the date that was confirmed.
+function filmographyChip(c,isDir){
+ if(!isDir||!c.filmographyChecked)return '';
+ return '<span class="chip" style="color:#34d399;border-color:#34d39955;background:#34d39914;font-weight:600" title="Every feature film '+esc(c.name)+' is credited with directing is on the ledger (confirmed '+esc(c.filmographyChecked)+')">✓ Complete filmography</span>';
+}
 function creatorCard(c,tab,ALL){const isDir=tab===true||tab==='directors';const isAuthor=tab==='authors';const isAuteur=tab==='auteurs'||tab===false;const works=worksFor(c.name,ALL);const accent=isDir?'#a78bfa':(isAuthor?'#4ade80':'#fbbf24');
  const frontLabel=isDir?'Director · Pantheon':(isAuthor?'Author · Pantheon':'Gaming Auteur');
  const sigField=isAuteur?c.designPhilosophy:c.visualSignature;
@@ -32,15 +58,15 @@ function creatorCard(c,tab,ALL){const isDir=tab===true||tab==='directors';const 
  const front='<div class="flip-face absolute inset-0 panel p-4 flex flex-col">'
   +'<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="lbl">'+frontLabel+'</div><div class="text-[15px] font-bold text-slate-50 mt-1 leading-tight">'+esc(c.name)+'</div></div>'
   +'<div class="text-right shrink-0">'+countNode+'<div class="lbl mt-1">on ledger</div></div></div>'
-  +'<div class="flex flex-wrap gap-1.5 mt-3">'+c.activeEras.map(e=>/Present$/.test(e)?'<span class="chip" title="Active career — still working today"><span style="color:#7dd3fc">●</span> '+esc(e)+'</span>':'<span class="chip" title="Active career">'+esc(e)+'</span>').join('')+careerChip(c)+'</div>'
+  +'<div class="flex flex-wrap gap-1.5 mt-3">'+c.activeEras.map(e=>/Present$/.test(e)?'<span class="chip" title="Active career — still working today"><span style="color:#7dd3fc">●</span> '+esc(e)+'</span>':'<span class="chip" title="Active career">'+esc(e)+'</span>').join('')+careerChip(c)+filmographyChip(c,isDir)+'</div>'
   +(works.length?'<div class="mt-3" title="'+ownedN+' of '+works.length+' ledger works owned ('+ownedPct+'%)"><div class="flex items-baseline justify-between gap-2 text-[10.5px] leading-none"><span class="tabular-nums text-slate-400"><span class="text-[13px] font-bold" style="color:'+(ownedN?'#34d399':'#64748b')+'">'+ownedN+'</span><span class="text-slate-500">/'+works.length+'</span> owned'+(ownedN===works.length?' <span class="text-emerald-400">◆ complete</span>':'')+'</span><span class="tabular-nums font-semibold text-slate-300">'+ownedPct+'%</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1.5"><div style="width:'+ownedPct+'%;height:100%;border-radius:inherit;background:linear-gradient(90deg,'+accent+'99,'+accent+')"></div></div><div class="mt-1.5 flex items-center gap-1.5 text-[10px] text-slate-500 min-w-0" title="'+(creatorPersonal()?'Your highest match':'Highest overall score')+' among this creator\u2019s ledger works: '+esc(works[0].title)+' ('+works[0].gm+'/100)"><span class="shrink-0">Best '+matchWordC().toLowerCase()+'</span><span class="goatJump cursor-pointer truncate text-slate-300 hover:text-teal-300 min-w-0" data-q="'+esc(works[0].title)+'">'+esc(works[0].title)+'</span><span class="ml-auto shrink-0 tabular-nums font-semibold" style="color:'+(works[0].goat?'#fbbf24':'#cbd5e1')+'">'+(works[0].goat?'\u2605 ':'')+works[0].gm+'</span></div></div>':'')
   +'<p class="text-[11px] text-slate-400 mt-3 leading-relaxed clamp4">'+esc(sigField)+'</p>'
-  +'<div class="mt-auto pt-2 flex items-center justify-between text-[9px] tracking-[.22em] uppercase text-slate-600"><span>Click to flip &#10227;</span>'+(works.length?'<span class="goatJump cursor-pointer hover:text-teal-400 normal-case tracking-normal" data-q="'+esc(c.name)+'" title="View all of '+esc(c.name)+'’s works in the Global Controller">View in Controller →</span>':'')+'</div></div>';
+  +'<div class="mt-auto pt-2 flex items-center justify-between gap-2 text-[9px] tracking-[.22em] uppercase text-slate-600"><span>Click to flip &#10227;</span><span class="flex items-center gap-2.5 normal-case tracking-normal">'+(works.length?dossierBtn(c,tab,accent):'')+(works.length?'<span class="goatJump cursor-pointer hover:text-teal-400" data-q="'+esc(c.name)+'" title="View all of '+esc(c.name)+'’s works in the Global Controller">Controller →</span>':'')+'</span></div></div>';
  const back='<div class="flip-face flip-back absolute inset-0 panel p-4 flex flex-col" style="border-color:'+accent+'40">'
   +'<div class="lbl">'+backSigLabel+'</div>'
   +'<p class="text-[10.5px] text-slate-300 mt-1 leading-relaxed">'+esc(sigField)+'</p>'
   +'<div class="lbl mt-2">Core Themes</div><div class="flex flex-wrap gap-1 mt-1">'+c.primaryThemes.slice().sort((a,b)=>a.localeCompare(b)).map(t=>{const tc=themeColor(t);return '<span class="chip" style="color:'+tc+';background:'+tc+'1f;border-color:'+tc+'66;font-weight:600">'+esc(t)+'</span>';}).join('')+'</div>'
-  +'<div class="flex items-center justify-between mt-2"><div class="lbl">Ledger Entries ('+works.length+')</div>'+(works.length?'<div class="flex items-center gap-2 pr-1 sgutter-h"><span class="lbl w-7 text-center" title="Critics\u2019 score (an estimate for most works)">Crit</span><span class="lbl w-9 text-center whitespace-nowrap" title="Ranked highest to lowest by '+(creatorPersonal()?'your GOAT Match':'overall score')+'">'+matchWordC()+'</span></div>':'')+'</div>'
+  +'<div class="flex items-center justify-between mt-2"><div class="flex items-center gap-2 min-w-0"><div class="lbl">Ledger Entries ('+works.length+')</div>'+(works.length?dossierBtn(c,tab,accent):'')+'</div>'+(works.length?'<div class="flex items-center gap-2 pr-1 sgutter-h"><span class="lbl w-7 text-center" title="Critics\u2019 score (an estimate for most works)">Crit</span><span class="lbl w-9 text-center whitespace-nowrap" title="Ranked highest to lowest by '+(creatorPersonal()?'your GOAT Match':'overall score')+'">'+matchWordC()+'</span></div>':'')+'</div>'
   +'<div class="mt-1 flex-1 overflow-y-auto pr-1 space-y-1 sgutter">'+(works.length?works.map(w=>{const k=KM[w.kind];
     return '<div class="flex items-center gap-2 text-[11px] goatJump cursor-pointer hover:bg-slate-800/30 rounded px-1 -mx-1" data-q="'+esc(w.title)+'" title="Open '+esc(w.title)+' in the Global Controller'+(w.owned?' · Owned':'')+'"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:'+k.c+'"></span><span class="flex-1 truncate text-slate-200 hover:text-teal-300">'+esc(w.title)+'</span>'+(w.owned?'<span class="text-emerald-400" title="Owned">◆</span>':'')+'<span class="text-slate-500 tabular-nums">'+w.year+'</span><span class="text-slate-600 tabular-nums w-7 text-center" title="Critics\u2019 score ~'+w.crit+'/100 (estimate)">~'+w.crit+'</span><span class="tabular-nums font-semibold w-9 text-center" style="color:'+(w.goat?'#fbbf24':k.c)+'" title="'+(w.goat?'Match '+w.gm+'/100 \u2014 one of your Gold favorites':(creatorPersonal()?'Your match: ':'Overall score: ')+w.gm+'/100')+'">'+(w.goat?'\u2605':'')+w.gm+'</span></div>';}).join(''):'<div class="text-[11px] text-slate-500">No direct credits indexed.</div>')+'</div></div>';
  return '<div class="flip h-[300px] select-none cursor-pointer" role="button" tabindex="0" aria-label="Flip card for '+esc(c.name)+'"><div class="flip-inner">'+front+back+'</div></div>';
@@ -205,4 +231,168 @@ function renderCreators(state,ALL,$,$$){const tab=state.creatorTab;
  if(cc)cc.textContent=(q||creatorFiltersActive(state))?pairs.length+' of '+ofWhat:'';
  $$('#creatorSeg button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  paintCreatorControls(state,pool,ALL,$,$$);
+}
+
+// ---- Creator dossier ----
+// One creator, all of their ledger works, in a full-height panel: the headline numbers, a career
+// chart (every work by year against your match, the peak era shaded, a running five-work average),
+// and the complete list, chronological by decade or ranked, filterable to what you own or still
+// need. The flip card's back stays the quick glance; this is where a 70-film career is readable.
+var dossierState={name:null,tab:'directors',sort:'year',show:'all'};
+const DOSSIER_SORTS={
+ year:{label:'Chronological',fn:function(a,b){return (a.year-b.year)||a.title.localeCompare(b.title);}},
+ gm:{label:'Match',fn:null},
+ crit:{label:'Critics',fn:function(a,b){return (b.crit-a.crit)||(b.gm-a.gm);}},
+ aud:{label:'Audience',fn:function(a,b){return (audOf(b)-audOf(a))||(b.gm-a.gm);}}
+};
+const DOSSIER_SHOW={
+ all:{label:'All',test:function(){return true;}},
+ owned:{label:'◆ Owned',test:function(w){return !!w.owned;}},
+ missing:{label:'Not owned',test:function(w){return !w.owned;}}
+};
+function findCreator(name){
+ var lists={directors:directorsPantheon,authors:authorsPantheon,auteurs:gamingAuteurs};
+ for(var k in lists){var c=(lists[k]||[]).find(function(x){return x.name===name;});if(c)return [c,k];}
+ return null;
+}
+function audOf(w){return w.audSrc&&w.audSrc.src==='IMDb'?w.audRaw:(w.aud||0);}
+function audLabel(w){return w.audSrc&&w.audSrc.src==='IMDb'?(w.audRaw/10).toFixed(1):'~'+w.aud;}
+function audTitle(w){return w.audSrc&&w.audSrc.src==='IMDb'?'IMDb user rating '+(w.audRaw/10).toFixed(1)+'/10':'Audience score ~'+w.aud+'/100 (estimate)';}
+function meanOf(arr,f){return arr.length?arr.reduce(function(s,x){return s+f(x);},0)/arr.length:0;}
+function dossierAccent(tab){return tab==='directors'?'#a78bfa':(tab==='authors'?'#4ade80':'#fbbf24');}
+
+function dossierStats(c,tab,works){
+ var owned=works.filter(function(w){return w.owned;}).length;
+ var pct=works.length?Math.round(owned/works.length*100):0;
+ var years=works.map(function(w){return w.year;});
+ var first=Math.min.apply(null,years),last=Math.max.apply(null,years);
+ var imdb=works.filter(function(w){return w.audSrc&&w.audSrc.src==='IMDb';});
+ var mins=works.reduce(function(s,w){return s+(w.mins||0);},0);
+ var g={};works.forEach(function(w){(w.genres||[]).forEach(function(x){g[x]=(g[x]||0)+1;});});
+ var topG=Object.keys(g).sort(function(a,b){return (g[b]-g[a])||a.localeCompare(b);}).slice(0,4);
+ var best=works[0];
+ var tile=function(label,value,sub,title,color){return '<div class="rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2.5 min-w-0"'+(title?' title="'+esc(title)+'"':'')+'><div class="lbl">'+label+'</div><div class="text-xl font-extrabold leading-tight mt-0.5 tabular-nums truncate" style="color:'+(color||'#e2e8f0')+'">'+value+'</div>'+(sub?'<div class="text-[10.5px] text-slate-500 mt-0.5 truncate">'+sub+'</div>':'')+'</div>';};
+ var noun=tab==='directors'?'Films':(tab==='authors'?'Books':'Games');
+ var html='<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">'
+  +tile(noun+' on ledger',works.length,(c.filmographyChecked&&tab==='directors')?'<span class="text-emerald-400">✓ complete filmography</span>':(first===last?String(first):first+'–'+last),c.filmographyChecked&&tab==='directors'?'Every feature film '+c.name+' is credited with directing is on the ledger (confirmed '+c.filmographyChecked+')':'',dossierAccent(tab))
+  +tile('Owned',owned+'<span class="text-sm text-slate-500">/'+works.length+'</span>',pct+'% of the set',owned+' of '+works.length+' owned',owned?'#34d399':'#64748b')
+  +tile('Best '+matchWordC().toLowerCase(),best.gm,'<span class="goatJump cursor-pointer hover:text-teal-300" data-q="'+esc(best.title)+'">'+esc(best.title)+'</span>',best.title+' ('+best.year+')',best.goat?'#fbbf24':'#e2e8f0')
+  +tile('Critics avg','~'+Math.round(meanOf(works,function(w){return w.crit;})),'estimate, /100','Mean critics’ score across '+works.length+' works (an estimate for most)')
+  +tile('Audience avg',imdb.length?(meanOf(imdb,function(w){return w.audRaw;})/10).toFixed(1):'~'+Math.round(meanOf(works,function(w){return w.aud;})),imdb.length?'IMDb, '+imdb.length+' rated':'estimate, /100',imdb.length?'Mean IMDb user rating over '+imdb.length+' works':'')
+  +(mins?tile('Runtime',Math.round(mins/60)+' h',first+'–'+last+' · '+(Math.floor(last/10)-Math.floor(first/10)+1)+' decades','Watching every film back to back: '+mins.toLocaleString()+' minutes'):tile('Span',first+'–'+last,(Math.floor(last/10)-Math.floor(first/10)+1)+' decades',''))
+  +'</div>';
+ if(topG.length)html+='<div class="flex flex-wrap items-center gap-1.5 mt-2.5"><span class="lbl mr-1">Most common</span>'+topG.map(function(x){return '<span class="chip">'+esc(x)+' <span class="text-slate-500 tabular-nums">'+g[x]+'</span></span>';}).join('')+'</div>';
+ return html;
+}
+
+// Every work as a dot at (year, match). Owned works are filled green, Gold favorites ringed gold;
+// the shaded band is the curated peak era and the line a running mean of five works in release
+// order, so the shape of the career reads at a glance. Dots are links into the Controller.
+function dossierChart(c,tab,works){
+ if(works.length<2)return '';
+ var accent=dossierAccent(tab);
+ var W=760,H=210,L=34,R=12,T=14,B=26;
+ var byYear=works.slice().sort(function(a,b){return (a.year-b.year)||a.title.localeCompare(b.title);});
+ var y0=byYear[0].year,y1=byYear[byYear.length-1].year;
+ if(y1-y0<4){y0-=2;y1+=2;}
+ var lo=Math.min.apply(null,works.map(function(w){return w.gm;}));
+ lo=Math.max(0,Math.min(40,Math.floor((lo-5)/10)*10));
+ var X=function(y){return L+(y-y0+0.5)/(y1-y0+1)*(W-L-R);};
+ var Y=function(v){return T+(1-(v-lo)/(100-lo))*(H-T-B);};
+ var svg='<svg viewBox="0 0 '+W+' '+H+'" class="w-full h-auto" role="img" aria-label="'+esc(c.name)+': every work by year against '+(creatorPersonal()?'your match':'its score')+'">';
+ var car=careerOf(c),pk=eraSpan(c.peakEra);
+ if(pk){var a=Math.max(pk.from,y0),b=Math.min(pk.to===Infinity?y1:pk.to,y1);if(b>=a)svg+='<rect x="'+X(a-0.5).toFixed(1)+'" y="'+T+'" width="'+(X(b+0.5)-X(a-0.5)).toFixed(1)+'" height="'+(H-T-B)+'" fill="#fbbf24" fill-opacity=".08"><title>Peak era '+esc(c.peakEra)+'</title></rect><text x="'+(X(a-0.5)+4).toFixed(1)+'" y="'+(T+10)+'" font-size="9" fill="#fbbf24" fill-opacity=".7" letter-spacing="1.5">PEAK'+(car.prime?' · NOW':'')+'</text>';}
+ for(var v=lo;v<=100;v+=10){svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="#334155" stroke-opacity="'+(v%20?'.25':'.5')+'" stroke-width="1"/>';if(v%20===0)svg+='<text x="'+(L-6)+'" y="'+(Y(v)+3).toFixed(1)+'" font-size="9" fill="#64748b" text-anchor="end">'+v+'</text>';}
+ var step=(y1-y0)>60?20:((y1-y0)>25?10:((y1-y0)>10?5:2));
+ for(var d=Math.ceil(y0/step)*step;d<=y1;d+=step)svg+='<line x1="'+X(d).toFixed(1)+'" x2="'+X(d).toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#334155" stroke-opacity=".3"/><text x="'+X(d).toFixed(1)+'" y="'+(H-B+14)+'" font-size="9.5" fill="#64748b" text-anchor="middle">'+d+'</text>';
+ if(byYear.length>=5){
+  var pts=byYear.map(function(w,i){var s=byYear.slice(Math.max(0,i-2),Math.min(byYear.length,i+3));return X(w.year).toFixed(1)+','+Y(meanOf(s,function(x){return x.gm;})).toFixed(1);});
+  svg+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+accent+'" stroke-opacity=".55" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><title>Running average of five works</title></polyline>';
+ }
+ // Works released the same year fan out sideways a little so none hides another.
+ var seen={};
+ byYear.forEach(function(w){
+  var k=w.year,n=seen[k]=(seen[k]||0)+1;
+  var dx=(n-1)*4*(n%2?1:-1);
+  var cx=(X(w.year)+dx).toFixed(1),cy=Y(w.gm).toFixed(1);
+  var fill=w.owned?'#34d399':accent;
+  svg+='<g class="goatJump crDot" data-q="'+esc(w.title)+'" style="cursor:pointer"><title>'+esc(w.title)+' ('+w.year+') · '+matchWordC()+' '+w.gm+' · Critics ~'+w.crit+' · '+esc(audTitle(w))+(w.owned?' · Owned':'')+(w.goat?' · Gold favorite':'')+'</title>'
+   +'<circle cx="'+cx+'" cy="'+cy+'" r="9" fill="transparent"/>'
+   +'<circle cx="'+cx+'" cy="'+cy+'" r="'+(w.goat?5.5:4.5)+'" fill="'+fill+'" fill-opacity="'+(w.owned?1:.8)+'" stroke="'+(w.goat?'#fbbf24':'#0f172a')+'" stroke-width="'+(w.goat?2:1.2)+'"/></g>';
+ });
+ svg+='</svg>';
+ var legend='<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-slate-500 mt-1"><span><span class="inline-block w-2 h-2 rounded-full align-middle mr-1" style="background:'+accent+'"></span>On ledger</span><span><span class="inline-block w-2 h-2 rounded-full align-middle mr-1" style="background:#34d399"></span>Owned</span><span><span class="inline-block w-2 h-2 rounded-full align-middle mr-1" style="border:2px solid #fbbf24"></span>Gold favorite</span>'+(byYear.length>=5?'<span><span class="inline-block w-4 align-middle mr-1" style="border-top:2px solid '+accent+';opacity:.6"></span>5-work average</span>':'')+(pk?'<span><span class="inline-block w-3 h-2 align-middle mr-1" style="background:#fbbf2420"></span>Peak era</span>':'')+'<span class="ml-auto">Click a dot to open it</span></div>';
+ return '<div class="mt-4 rounded-lg border border-slate-800 bg-slate-950/40 p-3"><div class="flex items-baseline justify-between gap-2"><div class="lbl">Career · '+(creatorPersonal()?'your match':'score')+' by year</div></div><div class="overflow-x-auto"><div style="min-width:560px">'+svg+'</div></div>'+legend+'</div>';
+}
+
+function dossierRow(w,rank,tab){
+ var k=KM[w.kind];
+ return '<div class="crRow flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-slate-800/40 goatJump cursor-pointer" data-q="'+esc(w.title)+'" title="Open '+esc(w.title)+' in the Global Controller">'
+  +(rank?'<span class="w-6 text-right text-[11px] tabular-nums text-slate-600 shrink-0">'+rank+'</span>':'')
+  +'<span class="w-10 text-[11px] tabular-nums text-slate-500 shrink-0">'+w.year+'</span>'
+  +'<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:'+k.c+'" title="'+esc(k.label)+'"></span>'
+  +'<span class="flex-1 min-w-0"><span class="text-[13px] text-slate-100 truncate block">'+esc(w.title)+(w.owned?' <span class="text-emerald-400 text-[11px]" title="Owned">◆</span>':'')+(typeof w.myRating==='number'?' <span class="text-teal-300 text-[10.5px] tabular-nums" title="Your rating">★'+w.myRating.toFixed(1)+'</span>':'')+'</span>'
+  +'<span class="text-[10.5px] text-slate-500 truncate block hidden sm:block">'+esc((w.genres||[]).slice(0,3).join(' · '))+(w.span?' · '+esc(w.span):'')+'</span></span>'
+  +'<span class="w-9 text-center text-[11px] tabular-nums text-slate-500 shrink-0" title="Critics’ score ~'+w.crit+'/100 (estimate)">~'+w.crit+'</span>'
+  +'<span class="w-9 text-center text-[11px] tabular-nums text-slate-400 shrink-0 hidden sm:inline" title="'+esc(audTitle(w))+'">'+audLabel(w)+'</span>'
+  +'<span class="w-10 text-center text-[12px] tabular-nums font-bold shrink-0 rounded" style="color:'+(w.goat?'#fbbf24':dossierAccent(tab))+';background:'+(w.goat?'#fbbf2414':dossierAccent(tab)+'14')+'" title="'+(w.goat?'One of your Gold favorites · ':'')+(creatorPersonal()?'Your match':'Overall score')+' '+w.gm+'/100">'+(w.goat?'★':'')+w.gm+'</span>'
+  +'</div>';
+}
+
+function dossierList(works,tab){
+ var sortKey=hasKey(DOSSIER_SORTS,dossierState.sort)?dossierState.sort:'year';
+ var showKey=hasKey(DOSSIER_SHOW,dossierState.show)?dossierState.show:'all';
+ var shown=works.filter(DOSSIER_SHOW[showKey].test);
+ var counts={};Object.keys(DOSSIER_SHOW).forEach(function(k){counts[k]=works.filter(DOSSIER_SHOW[k].test).length;});
+ var seg=function(id,defs,cur,extra){return '<div class="seg" id="'+id+'" role="group" style="flex:0 0 auto">'+Object.keys(defs).map(function(k){return '<button type="button" data-v="'+k+'" class="'+(k===cur?'on':'')+'" aria-pressed="'+(k===cur)+'">'+defs[k].label+(extra?' <span class="text-slate-500">'+extra[k]+'</span>':'')+'</button>';}).join('')+'</div>';};
+ var head='<div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 mb-2"><div class="flex items-center gap-2"><span class="lbl">Order</span>'+seg('crDosSort',DOSSIER_SORTS,sortKey)+'</div><div class="flex items-center gap-2"><span class="lbl">Show</span>'+seg('crDosShow',DOSSIER_SHOW,showKey,counts)+'</div>'
+  +'<div class="ml-auto hidden sm:flex items-center gap-2.5 text-[10px] tracking-wider uppercase text-slate-600 pr-2"><span class="w-9 text-center">Crit</span><span class="w-9 text-center">Aud</span><span class="w-10 text-center">'+matchWordC()+'</span></div></div>';
+ if(!shown.length)return head+'<div class="text-center text-slate-500 text-sm py-8">'+(showKey==='owned'?'You don’t own any of these yet.':'You own every one of these. ◆ Complete set.')+'</div>';
+ var body;
+ if(sortKey==='year'){
+  var groups={};shown.slice().sort(DOSSIER_SORTS.year.fn).forEach(function(w){var d=Math.floor(w.year/10)*10;(groups[d]=groups[d]||[]).push(w);});
+  body=Object.keys(groups).sort().map(function(d){var g=groups[d];var own=g.filter(function(w){return w.owned;}).length;
+   return '<div class="mt-2"><div class="flex items-baseline gap-2 px-2 py-1 sticky z-[1] border-b border-slate-800/70" style="top:-1rem;padding-top:.5rem;background:var(--dosBg,#0b1120)"><span class="text-[13px] font-bold text-slate-200">'+d+'s</span><span class="text-[10.5px] text-slate-500">'+g.length+' '+(g.length===1?'work':'works')+(own?' · '+own+' owned':'')+' · avg '+matchWordC().toLowerCase()+' '+Math.round(meanOf(g,function(w){return w.gm;}))+'</span></div>'+g.map(function(w){return dossierRow(w,0,tab);}).join('')+'</div>';}).join('');
+ }else{
+  var ranked=sortKey==='gm'?shown.slice():shown.slice().sort(DOSSIER_SORTS[sortKey].fn);
+  body=ranked.map(function(w,i){return dossierRow(w,i+1,tab);}).join('');
+ }
+ return head+'<div class="crDosList">'+body+'</div>';
+}
+
+function renderCreatorDossier(ALL,$){
+ var el=$('#creatorDossier');if(!el||!dossierState.name)return;
+ var hit=findCreator(dossierState.name);if(!hit)return;
+ var c=hit[0],tab=hit[1],accent=dossierAccent(tab);
+ var works=worksFor(c.name,ALL);
+ var label=tab==='directors'?'Director · Pantheon':(tab==='authors'?'Author · Pantheon':'Gaming Auteur');
+ var sig=tab==='auteurs'?c.designPhilosophy:c.visualSignature;
+ $('#crDosHead').innerHTML='<div class="lbl" style="color:'+accent+'">'+label+'</div>'
+  +'<h2 id="crDosName" class="text-2xl font-extrabold text-slate-50 leading-tight mt-1">'+esc(c.name)+'</h2>'
+  +'<div class="flex flex-wrap gap-1.5 mt-2">'+c.activeEras.map(function(e){return /Present$/.test(e)?'<span class="chip"><span style="color:#7dd3fc">●</span> '+esc(e)+'</span>':'<span class="chip">'+esc(e)+'</span>';}).join('')+careerChip(c)+filmographyChip(c,tab==='directors')+'</div>';
+ $('#crDosBody').innerHTML=(sig?'<p class="text-[12.5px] text-slate-300 leading-relaxed max-w-3xl">'+esc(sig)+'</p>':'')
+  +'<div class="flex flex-wrap gap-1.5 mt-2.5">'+c.primaryThemes.slice().sort(function(a,b){return a.localeCompare(b);}).map(function(t){var tc=themeColor(t);return '<span class="chip" style="color:'+tc+';background:'+tc+'1f;border-color:'+tc+'66;font-weight:600">'+esc(t)+'</span>';}).join('')+'</div>'
+  +'<div class="mt-4">'+(works.length?dossierStats(c,tab,works):'<div class="text-slate-500 text-sm">No works on the ledger yet.</div>')+'</div>'
+  +(works.length?dossierChart(c,tab,works)+dossierList(works,tab):'');
+ $('#crDosFoot').innerHTML=works.length?'<span class="goatJump cursor-pointer text-[12px] text-teal-400 hover:text-teal-300" data-q="'+esc(c.name)+'">View all '+works.length+' in the Global Controller →</span>':'';
+}
+var dossierReturnFocus=null;
+function openCreatorDossier(name,ALL,$){
+ var el=$('#creatorDossier');if(!el||!findCreator(name))return;
+ if(dossierState.name!==name){dossierState.sort='year';dossierState.show='all';}
+ dossierState.name=name;
+ dossierReturnFocus=document.activeElement;
+ renderCreatorDossier(ALL,$);
+ el.classList.remove('hidden');
+ document.body.classList.add('overflow-hidden');
+ var sc=$('#crDosScroll');if(sc)sc.scrollTop=0;
+ var cl=$('#crDosClose');if(cl)cl.focus();
+}
+function closeCreatorDossier($){
+ var el=$('#creatorDossier');if(!el||el.classList.contains('hidden'))return;
+ el.classList.add('hidden');
+ document.body.classList.remove('overflow-hidden');
+ dossierState.name=null;
+ if(dossierReturnFocus&&document.contains(dossierReturnFocus))dossierReturnFocus.focus();
+ dossierReturnFocus=null;
 }

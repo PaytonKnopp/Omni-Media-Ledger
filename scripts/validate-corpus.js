@@ -560,6 +560,12 @@ console.log('\n=== creator identity ===');
   // required, so an ordinary co-credit ("Steven Spielberg" ⊂ "Steven Spielberg & Tom Hanks")
   // stays out of it. A human decides whether to merge; this only points.
   const surnameOf = n => n.trim().split(/\s+/).pop();
+  let PANTHEON_SPELLINGS = [];
+  try {
+    const p = new Function(fs.readFileSync(path.join(ROOT, 'data/creators.js'), 'utf8') +
+      '\nreturn [].concat(directorsPantheon, authorsPantheon, gamingAuteurs);')();
+    PANTHEON_SPELLINGS = p.filter(c => Array.isArray(c.aliases)).map(c => [c.name].concat(c.aliases));
+  } catch (e) { /* reported by the creator pantheons section below */ }
   const related = [];
   const names = Object.keys(counts);
   for (let i = 0; i < names.length; i++) {
@@ -574,6 +580,10 @@ console.log('\n=== creator identity ===');
       const [shortName, longName] = names[i].length <= names[j].length
         ? [names[i], names[j]] : [names[j], names[i]];
       if (longName.includes(shortName)) continue;
+      // A pantheon entry that lists both spellings (name + aliases) gathers the two credits on one
+      // Creator Archives card, so the split is a known, handled one -- e.g. Joel Coen's solo
+      // Tragedy of Macbeth beside the joint "Joel & Ethan Coen" films.
+      if (PANTHEON_SPELLINGS.some(set => set.includes(names[i]) && set.includes(names[j]))) continue;
       related.push('"' + names[i] + '" (' + counts[names[i]] + ' works)  vs  "' + names[j] + '" (' + counts[names[j]] + ' works)');
     }
   }
@@ -618,6 +628,40 @@ console.log('\n=== creator pantheons ===');
     detail(bad);
     check('every creator\'s peakEra sits inside their activeEras (a "Present" peak needs a "Present" career)', outside.length === 0);
     detail(outside);
+
+    // aliases: other credit strings that are the same creator (Joel Coen and Ethan Coen's solo
+    // films on the Joel & Ethan Coen card). Each must be a credit the corpus actually uses, or the
+    // card silently shows fewer works than it claims to gather.
+    const all = [];
+    for (const sec of SECTIONS) for (const r of loaded[sec.key] || []) all.push(Object.assign({ section: sec.key }, r));
+    const credits = new Set(all.map(r => r.creator));
+    const badAlias = [];
+    for (const [k, list] of Object.entries(pantheons)) {
+      for (const c of list) {
+        if (c.aliases === undefined) continue;
+        if (!Array.isArray(c.aliases) || !c.aliases.length || c.aliases.some(a => typeof a !== 'string' || !a.trim() || a === c.name)) {
+          badAlias.push(k + ': ' + c.name + ' aliases ' + JSON.stringify(c.aliases)); continue;
+        }
+        c.aliases.filter(a => ![...credits].some(cr => cr.includes(a))).forEach(a => badAlias.push(k + ': ' + c.name + ' alias "' + a + '" is credited on no work'));
+      }
+    }
+    check('every pantheon alias is a credit some work carries', badAlias.length === 0);
+    detail(badAlias);
+
+    // filmographyChecked: the date a director's complete feature filmography was last confirmed on
+    // the ledger. The card shows it as "Complete filmography", so it must be a real past date and
+    // the director must have films to show.
+    const today = new Date().toISOString().slice(0, 10);
+    const badChecked = [];
+    for (const d of pantheons.directorsPantheon) {
+      if (d.filmographyChecked === undefined) continue;
+      const names = [d.name].concat(d.aliases || []);
+      const films = all.filter(r => r.section === 'movies' && names.some(n => r.creator.includes(n))).length;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.filmographyChecked) || d.filmographyChecked > today) badChecked.push(d.name + ': ' + JSON.stringify(d.filmographyChecked));
+      else if (!films) badChecked.push(d.name + ': marked complete with no films on the ledger');
+    }
+    check('every "complete filmography" date is a past YYYY-MM-DD on a director with films', badChecked.length === 0);
+    detail(badChecked);
   }
 }
 

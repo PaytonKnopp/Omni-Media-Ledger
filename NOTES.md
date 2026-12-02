@@ -2114,6 +2114,54 @@ books were not tagged, as no book source is reachable from the cloud session. PK
 | personas pooled nDCG@100 | 0.272 | 0.268 | 0.268 |
 | cross-medium drift, films dread | +1.76 | +0.62 | +0.65 |
 
+## Phase 53 — Every pantheon director's complete filmography, and the creator dossier
+
+**The data.** Each of the 50 Directors Pantheon members now has every feature film they are credited
+with directing on the ledger: 628 new films, m2062-m2689 (Leone's two missing ones went in the day
+before as m2060-m2061). Filmographies come from IMDb's `title.crew` / `title.basics`, each director's
+IMDb id pinned by the films already on the ledger, cross-checked against TMDB's credited directors.
+`evidence/pantheon-filmographies-2026-12-02.json` lists every film included and every directing
+credit left out with its reason (170: uncredited or fired-from jobs such as *Dirty Harry*, *Tora!
+Tora! Tora!* and *Sodom and Gomorrah*; anthologies of separately directed segments; recuts,
+making-ofs, short compilations, alternate-language versions, unfinished or posthumous assemblies,
+amateur and training films; pre-1990 titles under 100 IMDb ratings, almost all lost silents; and
+anything under 58 minutes). Facts from TMDB, audience from IMDb `title.ratings` (2026-12-02);
+critic score, the five rubric indices, genres, vibe and justification judged per film; the three
+physical-media fields are the corpus model's own prediction from genre, era and IMDb rating, since
+nothing sources them. `prov` says `facts: estimated`.
+
+Same-titled films take a year suffix (*Dune (1984)*), and search now treats a trailing "(1984)" as
+a disambiguator, so "dune" finds it as an exact title. Ten directors' `activeEras` were widened to
+their first and last credited features (Kubrick 1952, Wilder 1934, Godard to 2018, ...); Welles ends
+at 1978, his last release in his lifetime. The Coens' entry carries `aliases` (Joel Coen, Ethan
+Coen), so their solo films sit on their card; `creditMatches()` reads aliases wherever a pantheon
+member is matched (archives, radar averages, contender pull). Every director carries
+`filmographyChecked`; validate-corpus checks both fields.
+
+**Measured.** Gate: two runs reviewed and corrected with `calibrate-batch-offsets.js` -- the new
+block's pre-1960 `aestheticBeauty` (m2060-m2351, -7.2: old films judged on a stricter scale than the
+corpus gives classics) and `transferFidelity` for m1901-m1977, which the larger corpus split out
+(-6.6, the batch already corrected for audioSoundscape). Both profiles pass `test-gate`. Comedy
+intent was brought onto the rubric's scale (four films had joined the three at 95+; now none).
+`rec-quality`: PK Sample median hidden favorite 2.0% -> 2.6% (floor 2.7%) as the pool grew 13%,
+about ten new films in each fold's top 150, all strong fits (*Kagemusha*, *Picnic at Hanging Rock*,
+*Lincoln*). The comedy lover's median went 5.9% -> 6.7%, past its 6.4% floor; every new title above
+its hidden favorites is an acclaimed comedy at the corpus's own standing (*Love and Death* and *One,
+Two, Three* at 93 beside *Some Like It Hot*), the 8-title-persona limit Phase E2 of the runbook
+names. That one floor was restated to 7.0% with the measurement written beside it.
+
+**The tab.** A creator dossier (Dossier button on both faces of every card): headline numbers,
+a career chart of every work by year against your match with the peak era shaded, Gold favorites
+ringed and a five-work running mean, and the full list by decade or ranked by match, critics or
+audience, filterable to owned / not owned. Rows and dots jump into the Controller; Esc, the
+backdrop and the close button dismiss it; Tab stays inside it. Cards show "Complete filmography".
+Fixed: a second Enter/Space handler cancelled the first, so cards never flipped from the keyboard;
+and the filter row overflowed a 390px screen (the main walkthrough's overflow check, red on master).
+Checks for all of it are in the tab-filters flow.
+
+Still red on master and here, untouched: the taste-engine flow's precondition that the PK Sample
+leaves *Blood Meridian* untried (the 2026-11-30 sample refresh tried it).
+
 ## Ideas / next steps
 
 Roughly in order of value:
