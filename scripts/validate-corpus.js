@@ -660,7 +660,19 @@ console.log('\n=== creator pantheons ===');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.filmographyChecked) || d.filmographyChecked > today) badChecked.push(d.name + ': ' + JSON.stringify(d.filmographyChecked));
       else if (!films) badChecked.push(d.name + ': marked complete with no films on the ledger');
     }
-    check('every "complete filmography" date is a past YYYY-MM-DD on a director with films', badChecked.length === 0);
+    // worksChecked: the date an author's or auteur's essential works were last confirmed on the
+    // ledger ("Essential bibliography" / "Essential games" on their card). Same rules.
+    for (const [k, list] of [['authors', pantheons.authorsPantheon], ['auteurs', pantheons.gamingAuteurs]]) {
+      for (const c of list) {
+        if (c.worksChecked === undefined) continue;
+        const names = [c.name].concat(c.aliases || []);
+        const sec = k === 'authors' ? 'books' : 'videoGames';
+        const n = all.filter(r => r.section === sec && names.some(x => r.creator.includes(x))).length;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(c.worksChecked) || c.worksChecked > today) badChecked.push(c.name + ': ' + JSON.stringify(c.worksChecked));
+        else if (!n) badChecked.push(c.name + ': marked essential-complete with no works on the ledger');
+      }
+    }
+    check('every "complete filmography" / "essential works" date is a past YYYY-MM-DD on a creator with works', badChecked.length === 0);
     detail(badChecked);
   }
 }

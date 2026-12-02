@@ -325,5 +325,16 @@ const TRUE_STORY={
  "b1955":"form: Memoir; genre: Memoir",
  "b1971":"form: Memoir; genre: Memoir",
  "b2018":"form: Memoir; genre: Memoir",
- "b2020":"genre: Biography"
+ "b2020":"genre: Biography",
+ "b2031":"form: Memoir; genre: Memoir",
+ "b2044":"form: Memoir; genre: Memoir",
+ "b2183":"genre: Memoir",
+ "b2184":"genre: Memoir",
+ "b2265":"genre: True Crime",
+ "b2266":"form: Memoir; genre: Memoir",
+ "b2332":"form: Memoir; genre: Memoir",
+ "b2334":"form: Memoir; genre: Memoir",
+ "b2335":"form: Memoir; genre: Memoir",
+ "b2435":"genre: True Crime",
+ "b2440":"form: Memoir; genre: Memoir"
 };

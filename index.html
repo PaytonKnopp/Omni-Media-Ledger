@@ -220,6 +220,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 .flip-face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .flip-back{transform:rotateY(180deg)}
 .clamp4{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .sgutter{scrollbar-gutter:stable}.sgutter-h{scrollbar-gutter:stable;overflow-y:hidden}
 .fade-in{animation:fade .3s ease both}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -1020,7 +1021,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
       <div class="tipCatHead">Creator Archives</div>
       <div class="tipCatBody">
         <div class="tipItem">🎬 <strong class="text-slate-100">Three pantheons</strong> — Directors, Authors, and Gaming Auteurs — each a set of flip-cards. Click a card to flip it and see their core themes and every one of their works on the ledger, ranked by score.</div>
-        <div class="tipItem">⤢ <strong class="text-slate-100">Dossier</strong> opens one creator in full: headline numbers, a career chart of every work by year against your match (peak era shaded, Gold favorites ringed), and the whole list, chronological by decade or ranked by match, critics or audience, filterable to what you own or still need. Every director's complete feature filmography is on the ledger, marked <span class="text-emerald-400">✓ Complete filmography</span>.</div>
+        <div class="tipItem">⤢ <strong class="text-slate-100">Dossier</strong> opens one creator in full: headline numbers, a career chart of every work by year against your match (peak era shaded, Gold favorites ringed), and the whole list, chronological by decade or ranked by match, critics or audience, filterable to what you own or still need. Every director's complete feature filmography is on the ledger (<span class="text-emerald-400">✓ Complete filmography</span>), and every author's and auteur's essential works (<span class="text-emerald-400">✓ Essential bibliography</span> / <span class="text-emerald-400">✓ Essential games</span>). The strip on each card front is the whole career at a glance: one tick per work by year, taller for a higher match.</div>
         <div class="tipItem">🔎 <strong class="text-slate-100">Search</strong> looks across all three pantheons at once by default (scope it to just one with the segmented control next to it), and you can sort A–Z or by number of works.</div>
       </div>
     </div>
@@ -1496,7 +1497,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
 
 <section data-sec="creators" class="hidden">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-    <p class="text-[11px] text-slate-500 max-w-xl">150 master creators, every director's complete feature filmography among them. Click a card to flip it for their themes and works; open <span class="text-slate-300">Dossier ⤢</span> for the career chart, the numbers and the full list by decade.</p>
+    <p class="text-[11px] text-slate-500 max-w-xl">150 master creators with every work worth having on the ledger: each director's complete feature filmography, each author's essential bibliography, each auteur's essential games. Flip a card for themes and works; open <span class="text-slate-300">Dossier ⤢</span> for the career chart, the numbers and the full list by decade.</p>
     <div class="seg" id="creatorSeg" style="flex:0 1 auto">
       <button type="button" data-tab="directors" class="on">Directors Pantheon · <span class="crTabN">50</span></button>
       <button type="button" data-tab="authors">Authors Pantheon · <span class="crTabN">50</span></button>
@@ -1531,6 +1532,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
     <span id="creatorSearchCount" class="text-[11px] text-slate-500"></span>
     <button type="button" id="creatorReset" class="hidden text-[11px] text-teal-400 hover:text-teal-300 underline" title="Clear the Career and Collection filters and go back to the default sort">Reset</button>
   </div>
+  <div id="creatorSummary" class="mb-3 text-[11.5px] text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1"></div>
   <div id="creatorGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"></div>
 </section>
 
