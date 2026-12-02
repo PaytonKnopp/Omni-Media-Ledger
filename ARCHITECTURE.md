@@ -142,12 +142,16 @@ One re-runnable pass, `recomputeTasteScores()`, rebuilt from scratch every time 
    person has rated, tiered or shelved and turns it into one signed affinity in `[-1,+1]` — a rating
    read both against that person's own centre (shrunk toward a neutral prior while their sample is
    small) and against a fixed midpoint, blended with the tier if the work carries one. From those it
-   derives four tables: **genre** (credited up the taxonomy, so a Cosmic Horror favorite also teaches
-   Horror, weaker), **vibe**, **creator**, and a per-**axis** multiplier for each of the six quality
+   derives six tables: **genre** (credited up the taxonomy, so a Cosmic Horror favorite also teaches
+   Horror, weaker; spellings the taxonomy makes one concept -- Fiction / Literary / Literary Fiction --
+   are learned and scored as one key, `genreCanon`), **vibe**, **creator**, **era** (the decade, half
+   credit to the decades either side), **medium**, and a per-**axis** multiplier for each of the six quality
    constructs. Every weight is measured against the person's own baseline *and* against how common
    the feature is in the corpus, then shrunk by `n/(n+3)` — so weights get stronger and sharper as
    the profile fills, never noisier, and a genre only scores for being characteristic rather than
-   for being common.
+   for being common. Being *rarer* in someone's library than in the corpus counts half as much
+   against a feature as being more common counts for it (`TASTE_UNDER_REPRESENTED`): owning fewer
+   thrillers than the corpus's share mostly means not a specialty, not a dislike.
    **What a slot means depends on the medium.** The adapter puts every medium's rubric scores into
    the same slots, but a game's `dread` slot holds immersion and its `myst` slot systems complexity
    (RUBRIC.md construct 2; QUALITY_PASS.md decisions 2-3). `SLOT_CONSTRUCT` / `constructOf()` in
@@ -169,7 +173,7 @@ One re-runnable pass, `recomputeTasteScores()`, rebuilt from scratch every time 
    nearest to, so a card can say "Like: 10 Things I Hate About You".
 2. **Score.** Per work: an objective half (`0.5·crit + 0.2·aud + 0.3·tech` plus the six quality
    boosts, each scaled by that person's axis multiplier) and a personal half (creator + genre + vibe
-   weights plus the signed tone fit and closeness, saturated through `tanh` so stacked matches
+   + era + medium weights plus the signed tone fit and closeness, saturated through `tanh` so stacked matches
    taper instead of piling into the ceiling).
    The objective half is put on one cross-medium scale first, so which medium tops a shared list is
    decided by taste rather than by which aggregator a medium's numbers came from. Two things about
@@ -202,21 +206,22 @@ does (`SORTS.gm`), so equal scores are never settled by the order titles were ad
 browser suite's "taste engine" flow checks all of this on seven profiles.
 
 **How good it is, measured.** `npm run rec-quality` (and the "recommendation quality" flow in the
-browser suite, on every pull request) hides favorites and checks whether the engine finds them
-again among everything untried: the PK Sample's 53 favorites five folds at a time, and each of four
-cold-start personas' six to eight favorites one at a time. Today the engine puts 55% of the PK
-Sample's hidden favorites in its top 100 of ~4,800 (acclaim alone: 13%) and 64% of the personas'
-(acclaim alone: 18%); the personas' typical hidden favorite ranks 21st. The floors are shares of the
-candidate pool (top 2%, median within 2.7% / 6.4%), not ranks, so they mean the same at 10,000 titles
-as at 5,000; each was set at or below its old rank floor at today's size. One more persona is
-measured differently: a games-only player (eight strategy, exploration and RPG games) whose film and
-book lists may drift at most 0.8 SD from a blank profile's on dread and ontological complexity,
-constructs their evidence says nothing about -- hidden-favorite tests cannot see cross-medium drift.
-When tuning, change one constant and re-run it; the
-closeness constants were each chosen from a flat region of a sweep, not a peak. The weakest case
-is still the comedy lover (median 296th): their favorites are comedies of middling acclaim with
-little else in common, so among ~600 comedies the corpus gives the engine little to tell them
-apart by.
+browser suite) hides favorites and checks whether the engine finds them again among everything
+untried: the PK Sample's 54 favorites five folds at a time, each of four cold-start personas' six to
+eight favorites one at a time, and thirteen wider tastes (horror, crime, animation, romantic comedy,
+epic fantasy, sci-fi, action, RPG, prestige TV, YA, thrillers, sci-fi across media, and an owned-only
+crime shelf) tiered 2 Gold / 3 Silver / Bronze, one at a time. Today the engine puts 56% of the PK
+Sample's hidden favorites in the top 2% of ~6,000 untried titles (acclaim alone: 18%; median 1.4%),
+64% of the personas' (acclaim alone: 18%) and 81% of the wider tastes' (median 0.46%). The floors are
+shares of the candidate pool, not ranks, so they mean the same at 10,000 titles as at 6,000, and each
+sits a little under today's result. One more persona is measured differently: a games-only player
+(eight strategy, exploration and RPG games) whose film and book lists may drift at most 0.7 SD from a
+blank profile's on dread and ontological complexity, constructs their evidence says nothing about --
+hidden-favorite tests cannot see cross-medium drift. When tuning, change one constant and re-run it;
+the closeness, era and medium constants were each chosen from a flat region of a sweep, not a peak.
+The weakest cases are still the comedy lover (median 5.2%) and the YA reader (4.6%): their favorites
+are of middling acclaim with little in their metadata to tell them from hundreds of well-liked
+neighbours, so the corpus gives the engine little to separate them by.
 
 Nothing here is persisted, and every field is reset at the top of the pass, so running it twice
 produces the same result as a fresh boot.

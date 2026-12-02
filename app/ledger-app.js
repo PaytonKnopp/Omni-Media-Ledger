@@ -607,7 +607,7 @@ function gmBreakdownHTML(it){
  (it.gmBoosts||[]).slice().sort((a,b)=>b[2]-a[2]).forEach(function(b){
   // A weight you set yourself (the card's Creator weight control) reads as yours; the same person's
   // learned weight, from what you rated and tiered, keeps the plain Creator label.
-  var lab=b[3]==='set'?'Your weight':({creator:'Creator',author:'Author',genre:'Genre',vibe:'Vibe',tone:'Tone',near:'Like'}[b[0]]||(WHY_BY_TYPE[b[0]]&&WHY_BY_TYPE[b[0]].chip)||b[0]);
+  var lab=b[3]==='set'?'Your weight':({creator:'Creator',author:'Author',genre:'Genre',vibe:'Vibe',tone:'Tone',near:'Like',era:'Era',medium:'Medium'}[b[0]]||(WHY_BY_TYPE[b[0]]&&WHY_BY_TYPE[b[0]].chip)||b[0]);
   var cap=(''+b[1]).replace(/(^|[\s/-])(\S)/g,function(m,sep,c){return sep+c.toUpperCase();});
   // A derived taste weight can be negative -- a genre this person's own ratings count against --
   // so the sign comes from the number rather than being hardcoded to '+', which would have
@@ -1680,6 +1680,7 @@ const AUTO_CREATOR_LIMIT=200;
    toward -TASTE_CAP instead of running away exponentially. */
 const TASTE_CAP=30,TASTE_SCALE=20;
 const NEAR_NAME_MIN_SIM=0.4,NEAR_UNNAMED='your favorites';
+const KIND_PLURAL={movie:'Films',tv:'Series',game:'Games',book:'Books'};
 let TASTE_MODEL=null;
 function recomputeTasteScores(){
  GOAT_DECLARED=new Set(PERSONAL_PROFILE.declaredGoatIds||[]);
@@ -1757,6 +1758,12 @@ function recomputeTasteScores(){
   const nx=nb.nearSame&&nb.nearSim>=NEAR_NAME_MIN_SIM&&nb.near&&byId.get(nb.near);
   br.push(['near',nx?nx.title:NEAR_UNNAMED,Math.round(nb.fit*10)/10]);
  }
+ // Where in time, and in which medium, this person's favorites cluster (eraLearnKeys and
+ // kindLearnKeys, app/scoring.js). Shown in the match breakdown; never the headline reason.
+ const ed=eraOf(x),ew=ed==null?0:(TASTE_MODEL.era[eraLabel(ed)]||0);
+ if(Math.abs(ew)>=0.3){tasteRaw+=ew;br.push(['era',eraLabel(ed),Math.round(ew*10)/10]);}
+ const mw=TASTE_MODEL.medium[x.kind]||0;
+ if(Math.abs(mw)>=0.3){tasteRaw+=mw;br.push(['medium',KIND_PLURAL[x.kind]||x.kind,Math.round(mw*10)/10]);}
  /* The six quality boosts below are each scaled by how much that construct characterises THIS
     person's favorites (TASTE_MODEL.axisMul, 0.4x-1.6x, 1.0x for a profile with no evidence yet).
     They used to be identical for everyone, which meant a third of a work's match score was the
@@ -2014,7 +2021,9 @@ function goatWhy(x){
  // this person's own ratings count against), and reading one of those back as "why this is
  // recommended" would be the opposite of true; the sort alone would have surfaced exactly those
  // whenever nothing positive fired.
- const top=x.gmBoosts.filter(b=>b[2]>0).sort((a,b)=>b[2]-a[2]).slice(0,2);
+ // Era and medium are context, not a reason anyone wants to hear ("is a film") -- they stay in the
+ // card's breakdown and out of the one-line why.
+ const top=x.gmBoosts.filter(b=>b[2]>0&&b[0]!=='era'&&b[0]!=='medium').sort((a,b)=>b[2]-a[2]).slice(0,2);
  if(!top.length)return none();
  const text=top.map(phrase).join(' and ')+'.';
  return text.charAt(0).toUpperCase()+text.slice(1);
