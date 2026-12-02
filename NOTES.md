@@ -2282,6 +2282,21 @@ genres are mostly genres the corpus already has.
   "bank robbery" finds Heat.
 A saturating cap on the tag sum (3, 4, 5) measured worse on every profile and was not kept.
 
+*Rarity, added the same day* (`tagRarity`, `TASTE_TAG_RARITY` 0.5, scale 5 -> 6). Common tags gather
+the most evidence and so learned the strongest weights. That is backwards: "complex", "grief" and
+"hilarious" sit on hundreds of titles. They lifted Avatar: The Way of Water to fourth in the PK
+Sample's untried list, ahead of The Godfather, on "complex, grief, death" (+8.8). Each tag's learned
+weight is now scaled by `(log(N/df)/log(N/3))^0.5` when it is summed, and the card names the tags
+with the most weight after that scaling. Results: PK Sample top 2% 0.611 -> 0.63, hit@25 0.278 -> 0.315,
+ndcg 0.529 -> 0.537, mean 5.6% -> 5.5%, median 1.26% -> 1.29% (one rank). The personas and wider
+tastes were unchanged within a rank or two. The Godfather is back to fourth and Avatar is
+eleventh. Exponents 1 and 2 (with scale 5-10) were no better.
+Dropping TMDB's mood keywords outright was also tried. It measured worse (PK top 2% 0.63 -> 0.59) and
+did not help the comedy lover (5.75% -> 5.85%), so they stay. The comedy lover's leave-one-out moves
+are mixed per favorite: Army of Darkness and BoJack Horseman rose about 100 places, and 10 Things,
+Good Morning Vietnam and Monty Python fell 3-73. Each held favorite sits among hundreds of comedies
+tied at the same Match (85), which is the persona limit Phase 55 describes, not a tag defect.
+
 **Measured** (`npm run rec-quality`, before -> after):
 - PK Sample: top 2% 0.556 -> 0.611, median 1.41% -> 1.26%, mean 5.8% -> 5.6%.
 - Wider tastes pooled: top 2% 0.81 -> 0.85, mean 2.1% -> 1.8%.

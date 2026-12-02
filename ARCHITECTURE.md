@@ -147,7 +147,9 @@ One re-runnable pass, `recomputeTasteScores()`, rebuilt from scratch every time 
    are learned and scored as one key, `genreCanon`), **vibe**, **creator**, **era** (the decade, half
    credit to the decades either side), **medium**, **tag** (the finer tags under the genres --
    "bank robbery", "boarding school", "mad scientist" -- from `data/fine-tags.js`; summed per work at
-   `sqrt(15/n)` each by `tagFit`, so a work with forty tags is not lifted for having more), and a
+   `sqrt(15/n)` each by `tagFit`, so a work with forty tags is not lifted for having more, and each
+   scaled by its rarity, `tagRarity`, so "grief" on a hundred titles counts for less than "bank
+   robbery" on fifteen), and a
    per-**axis** multiplier for each of the six quality
    constructs. Every weight is measured against the person's own baseline *and* against how common
    the feature is in the corpus, then shrunk by `n/(n+3)` — so weights get stronger and sharper as

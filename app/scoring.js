@@ -189,7 +189,7 @@ const TASTE_GENRE_SCALE=11,TASTE_VIBE_SCALE=9,TASTE_CREATOR_SCALE=17;
 /* Era and medium tables (eraLearnKeys, kindLearnKeys). Each scale sits in a flat region of the
    sweep: era 4 and 12, medium 4 and 12 all measured close to these. */
 const TASTE_ERA_SCALE=8,TASTE_KIND_SCALE=6,TASTE_ERA_SPILL=0.5;
-const TASTE_TAG_SCALE=5,TASTE_TAG_PER=15;
+const TASTE_TAG_SCALE=6,TASTE_TAG_PER=15,TASTE_TAG_RARITY=0.5;
 /* A favorite tagged "Cosmic Horror" is also evidence about Horror, just weaker evidence -- credit
    the tag's declared ancestors too, at a discount, so specific taste generalises up the taxonomy
    instead of only ever matching its own exact tag. */
@@ -598,12 +598,27 @@ function tagLearnKeys(x){
  ((x&&x.tags)||[]).forEach(function(k){m.set(k,1);});
  return m;
 }
+/* How much one tag can say, by how many works carry it: (log(N/df) / log(N/3))^TASTE_TAG_RARITY,
+   1 for a tag on three works (the fewest build-fine-tags.js keeps) and smaller the commoner it is.
+   A tag on hundreds of works gathers the most evidence and so the strongest learned weight, which
+   is backwards: "grief", "complex" and "hilarious" sit on hundreds of titles and say little about
+   any one of them. Pure function of the corpus, built once like neighborFeatures(). */
+let _tagRarityCache=null;
+function tagRarity(all){
+ if(_tagRarityCache&&_tagRarityCache.all===all&&_tagRarityCache.n===all.length)return _tagRarityCache.map;
+ const df=new Map();
+ all.forEach(function(x){((x&&x.tags)||[]).forEach(function(k){df.set(k,(df.get(k)||0)+1);});});
+ const N=all.length||1,top=Math.log(N/3)||1,map=new Map();
+ df.forEach(function(n,k){map.set(k,Math.pow(Math.max(0,Math.log(N/n))/top,TASTE_TAG_RARITY));});
+ _tagRarityCache={all:all,n:all.length,map:map};
+ return map;
+}
 function tagFit(x,model){
- const t=(x&&x.tags)||[],learned=model&&model.tag;
+ const t=(x&&x.tags)||[],learned=model&&model.tag,rar=model&&model.tagRarity;
  if(!t.length||!learned)return {fit:0,top:[]};
  const w=Math.min(1,Math.sqrt(TASTE_TAG_PER/t.length));
  let fit=0;const hits=[];
- t.forEach(function(k){const v=learned[k];if(v){fit+=v*w;hits.push([k,v]);}});
+ t.forEach(function(k){let v=learned[k];if(v){if(rar)v*=rar.get(k)||0;fit+=v*w;hits.push([k,v]);}});
  hits.sort(function(p,q){return (Math.sign(fit)*(q[1]-p[1]))||(p[0]<q[0]?-1:1);});
  // The tags that argue the way the total does, strongest first, to name on the card.
  return {fit:fit,top:hits.filter(function(h){return (h[1]>0)===(fit>0);}).slice(0,3).map(function(h){return h[0];})};
@@ -775,7 +790,7 @@ function buildTasteModel(all,opts){
   era:buildTable(eraLearnKeys,TASTE_ERA_SCALE),
   medium:buildTable(kindLearnKeys,TASTE_KIND_SCALE),
   creator:buildTable(creatorLearnKeys,TASTE_CREATOR_SCALE),
-  tag:buildTable(tagLearnKeys,TASTE_TAG_SCALE),
+  tag:buildTable(tagLearnKeys,TASTE_TAG_SCALE),tagRarity:tagRarity(all),
   axis:axis,axisMul:axisMul
  };
 }
