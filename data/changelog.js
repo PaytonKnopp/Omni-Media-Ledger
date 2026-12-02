@@ -3,6 +3,11 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.55.1',date:'2026-12-02',summary:'Creator Archives’ search, filters and sort now sit together in one tidy panel, and the GOAT Match filter is a slider.',notes:[
+  'Search sits at the top of the panel, with the result count and a Reset button beside it. Below it, Career, You, GOAT Match, Sort by and Then are labelled and line up in one row on a computer, two columns on a tablet and one on a phone.',
+  'Drag the GOAT Match slider to any threshold from Any to 100. It shows the value and how many creators are left as you drag.',
+  'On a phone, the pantheon tabs and the Career buttons sit in a 2×2 grid instead of wrapping.'
+ ]},
  {v:'1.55.0',date:'2026-12-02',summary:'Creator Archives now opens on Best Overall like the Global Controller, adds GOAT Match, shows each creator’s top three works and the best one you don’t own yet, and has an All tab for every creator at once.',notes:[
   'Every creator gets two scores, each the average of their top three works: Best Overall (critics, audience and craft, as in the Global Controller) and your GOAT Match. Best Overall is the default sort, and GOAT Match is one click away. The score you sort by is the big number on the card, with the three works behind it listed underneath.',
   '“Next to collect” on every card names the best work by that creator you don’t own yet. Sort by Best next to collect to see whose come first. Two more new sorts: Most works you’d love (85+) and Most tried by you.',

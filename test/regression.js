@@ -2917,7 +2917,7 @@ async function runTabFiltersFlow(browser, file) {
       allOwnSome: cards.every(c => /^[1-9]\d*\//.test((c.querySelector('.crOwned') || {}).textContent || '')),
       allUntried: cards.every(c => /^0 tried/.test((c.querySelector('.crTried') || {}).textContent || '')),
       match: cards.map(c => +c.querySelector('.crMatch').textContent),
-      match90: +(document.querySelector('#creatorMatchSeg [data-match="90"] .crN') || {}).textContent,
+      matchN: parseInt(((document.getElementById('creatorMatchN') || {}).textContent || '').replace(/\D+/, ''), 10),
       working: careerN('working'), prime: careerN('prime'), legacy: careerN('legacy'),
       reset: !document.getElementById('creatorReset').classList.contains('hidden'),
     };
@@ -2941,12 +2941,21 @@ async function runTabFiltersFlow(browser, file) {
       const rows = Array.from(c.querySelectorAll('.crTop > div')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10));
       return rows.length >= 1 && rows.length <= 3 && Math.round(rows.reduce((a, b) => a + b, 0) / rows.length) === +c.querySelector('.crMatch').textContent;
     })));
-  await page.click('#creatorMatchSeg [data-match="90"]');
+  // The Match slider: dragged to 90 it keeps only creators at 90 or more, as many as it says.
+  const setMatch = v => page.evaluate(val => {
+    const r = document.getElementById('creatorMatchRange');
+    r.value = val; r.dispatchEvent(new Event('input', { bubbles: true }));
+  }, v);
+  await setMatch(90);
   await settle(page);
   const crM90 = await creatorView();
-  check('Creator Archives: Match 90+ shows only creators at 90 or more, as many as its count says',
-    crM90.n > 0 && crM90.n === crAll.match90 && crM90.match.every(v => v >= 90) && crM90.reset, JSON.stringify(crM90.match));
-  await page.click('#creatorMatchSeg [data-match="all"]');
+  check('Creator Archives: the Match slider at 90 shows only creators at 90 or more, as many as it says',
+    crM90.n > 0 && crM90.n < crAll.n && crM90.n === crM90.matchN && crM90.match.every(v => v >= 90) && crM90.reset &&
+    await page.evaluate(() => document.getElementById('creatorMatchV').textContent === '90+'), JSON.stringify(crM90.match));
+  await setMatch(50);
+  await settle(page);
+  check('Creator Archives: the Match slider\'s far left reads Any and filters nothing',
+    (await creatorView()).n === crAll.n && await page.evaluate(() => document.getElementById('creatorMatchV').textContent === 'Any'));
   await page.selectOption('#creatorOwnSel', 'untried');
   await settle(page);
   const crUntried = await creatorView();
