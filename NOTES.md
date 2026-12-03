@@ -2400,3 +2400,10 @@ Tiers, ratings, boosts and the watchlist did not change. The export still carrie
 `m160` and `b168`; `m160` and `b168` were left out with `--drop-unknown` as before, but `t144` was mapped to
 `m2035` (keeping its Blu-ray format) before running the script, since dropping it would have removed Peaky
 Blinders: The Immortal Man from the sample.
+
+**2026-12-03 (second export).** Refreshed `data/pk-sample.js` from the latest profile export with
+`scripts/update-pk-sample.js`. One change: The Road (`b83`, Paperback) was added to the owned books. Tiers,
+ratings, boosts, Cosmic Horror picks and the watchlist did not change. The export still carried `t144`
+(now `m2035`), `m160` and `b168`; `m160` and `b168` were left out with `--drop-unknown`, and `t144` was
+mapped to `m2035` (keeping its "Owned" format) before running the script so Peaky Blinders: The Immortal
+Man stays in the sample.
