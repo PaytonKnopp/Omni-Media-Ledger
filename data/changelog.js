@@ -3,6 +3,12 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.56.0',date:'2026-12-03',summary:'Creator Archives scores every creator on all of their works, not just their top three, and adds Critical and Audience scores to sort and filter by.',notes:[
+  'A creator’s GOAT Match, Best Overall, Critical and Audience scores now come from every one of their works on the ledger, best first: their best work counts fully and each next one 85% as much as the one before. A deep, consistent body of work scores higher than three great works among many weaker ones, and every number is out of 100 on the same scale as the Global Controller.',
+  'Each card shows all four scores in a row under its chips. The one you sort by is the big number, and the three works listed under it and the best one to collect next follow the same score. Hover any score to see how it was worked out, the plain average and the works at the top.',
+  'Sort by Critical Score or Audience Score, under Reception, and filter with the new Critical and Audience sliders next to GOAT Match. All three sliders stack with Career and You, and a link keeps them.',
+  'The dossier’s score tiles show the same four numbers as the card, each with the creator’s best and their plain average.'
+ ]},
  {v:'1.55.1',date:'2026-12-02',summary:'Creator Archives’ search, filters and sort now sit together in one tidy panel, and the GOAT Match filter is a slider.',notes:[
   'Search sits at the top of the panel, with the result count and a Reset button beside it. Below it, Career, You, GOAT Match, Sort by and Then are labelled and line up in one row on a computer, two columns on a tablet and one on a phone.',
   'Drag the GOAT Match slider to any threshold from Any to 100. It shows the value and how many creators are left as you drag.',
