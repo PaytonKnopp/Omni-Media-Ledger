@@ -29,12 +29,15 @@ app/creators.js      VIEW 5 · Pan-Creator Archives (worksFor/creatorCard/sortCr
                       renderCreators) -- takes state/ALL/$/$$ as parameters. Three stacking
                       facets (Career: working today / in their prime / legacy, read from each
                       creator's activeEras and curated peakEra; You: Gold / tried / untried /
-                      owned / complete; Match: the creator's GOAT Match, the mean of their top
-                      three works, a slider from Any to 100) then a primary sort (Best Overall by default,
-                      the mean overall score of the top three works, as in the Controller)
-                      plus a "then by" tie-break; anything still tied falls through GOAT
-                      Match, Best Overall, most works, A–Z. An All tab shows all three
-                      pantheons together
+                      owned / complete; three score sliders from Any to 100: GOAT Match,
+                      Critical, Audience) then a primary sort (Best Overall by default, as in
+                      the Controller; also GOAT Match, Critical Score, Audience Score) plus a
+                      "then by" tie-break; anything still tied falls through GOAT Match, Best
+                      Overall, most works, A–Z. Each creator score (creatorScores) is a weighted
+                      average over EVERY ledger work by them, best first, each next work 85% of
+                      the weight of the one before (CREATOR_DECAY), on the per-work gm/ovr/crit/aud
+                      the Controller ranks by; card and dossier show the same four. An All tab
+                      shows all three pantheons together
 app/search.js        Pure search: folding (accents, case, punctuation), per-word matching with typo
                       tolerance, and the relevance buckets results are ordered by (see "Search")
 data/*.js            Reference data (corpus, creator pantheons, contenders), plus three tables that

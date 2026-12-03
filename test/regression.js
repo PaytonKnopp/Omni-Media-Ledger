@@ -2935,12 +2935,37 @@ async function runTabFiltersFlow(browser, file) {
   check('Creator Archives: links using retired sorts land on their replacements', await page.evaluate(() =>
     creatorSortKey('rating') === 'gm' && creatorSortKey('unowned') === 'next' && creatorSortKey('default') === 'overall' &&
     creatorThenKey('default') === 'none' && creatorThenKey('rating') === 'gm'));
-  // Each card's GOAT Match is the average of the three works listed under it.
-  check('Creator Archives: a card\'s GOAT Match is the average of the top three it lists', await page.evaluate(() =>
-    Array.from(document.querySelectorAll('#creatorGrid .flip')).slice(0, 8).every(c => {
-      const rows = Array.from(c.querySelectorAll('.crTop > div')).map(r => parseInt(r.lastElementChild.textContent.replace('\u2605', ''), 10));
-      return rows.length >= 1 && rows.length <= 3 && Math.round(rows.reduce((a, b) => a + b, 0) / rows.length) === +c.querySelector('.crMatch').textContent;
-    })));
+  // Each card's four scores are weighted across EVERY one of the creator's works, best first (the
+  // best counts fully, each next 85% as much), not just the three it lists. Recomputed here from the
+  // works themselves.
+  const crScoreCheck = await page.evaluate(() => {
+    const weighted = vals => { const v = vals.slice().sort((a, b) => b - a); let n = 0, d = 0, w = 1; v.forEach(x => { n += w * x; d += w; w *= 0.85; }); return d ? n / d : -1; };
+    const bad = [];
+    let deep = 0;
+    Array.from(document.querySelectorAll('#creatorGrid .flip')).slice(0, 12).forEach(c => {
+      const name = c.querySelector('.crDossierBtn').dataset.name;
+      const works = worksFor(name, window.ALL);
+      if (works.length > 3) deep++;
+      const want = { crMatch: weighted(works.map(w => w.gm)), crOverall: weighted(works.map(w => w.ovr)),
+        crCrit: weighted(works.map(w => w.crit)), crAud: weighted(works.map(w => w.aud)) };
+      Object.keys(want).forEach(k => { const got = +c.querySelector('.' + k).textContent; if (got !== Math.round(want[k])) bad.push(name + ' ' + k + ' ' + got + '!=' + Math.round(want[k])); });
+      if (+c.querySelector('.crLead').textContent !== +c.querySelector('.crMatch').textContent) bad.push(name + ' big number is not the GOAT Match');
+    });
+    return { bad, deep };
+  });
+  check('Creator Archives: a card\'s GOAT Match, Overall, Critics and Audience are weighted across all its works, best first',
+    crScoreCheck.bad.length === 0 && crScoreCheck.deep > 0, crScoreCheck.bad.slice(0, 5).join('; '));
+  // Sorting by Critical or Audience Score makes that score the big number and ranks by it.
+  for (const [key, cls] of [['crit', 'crCrit'], ['aud', 'crAud']]) {
+    await page.selectOption('#creatorSortSel', key);
+    await settle(page);
+    const v = await page.evaluate(k => Array.from(document.querySelectorAll('#creatorGrid .flip')).map(c => ({
+      lead: +c.querySelector('.crLead').textContent, val: +c.querySelector('.' + k).textContent })), cls);
+    check('Creator Archives: the ' + key + ' sort ranks by that score, highest first, and shows it as the big number',
+      v.length > 1 && v.every((x, i) => x.lead === x.val && (i === 0 || v[i - 1].val >= x.val)), JSON.stringify(v.slice(0, 6)));
+  }
+  await page.selectOption('#creatorSortSel', 'gm');
+  await settle(page);
   // The Match slider: dragged to 90 it keeps only creators at 90 or more, as many as it says.
   const setMatch = v => page.evaluate(val => {
     const r = document.getElementById('creatorMatchRange');
@@ -2956,6 +2981,34 @@ async function runTabFiltersFlow(browser, file) {
   await settle(page);
   check('Creator Archives: the Match slider\'s far left reads Any and filters nothing',
     (await creatorView()).n === crAll.n && await page.evaluate(() => document.getElementById('creatorMatchV').textContent === 'Any'));
+  // The Critical and Audience sliders filter on the card's Critics and Audience scores, and stack.
+  const setRange = (id, v) => page.evaluate(([i, val]) => {
+    const r = document.getElementById(i);
+    r.value = val; r.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [id, v]);
+  const recView = () => page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('#creatorGrid .flip'));
+    const n = id => parseInt((document.getElementById(id).textContent || '').replace(/\D+/, ''), 10);
+    return { n: cards.length, crit: cards.map(c => +c.querySelector('.crCrit').textContent), aud: cards.map(c => +c.querySelector('.crAud').textContent),
+      critN: n('creatorCritN'), audN: n('creatorAudN'), critV: document.getElementById('creatorCritV').textContent,
+      reset: !document.getElementById('creatorReset').classList.contains('hidden'), url: location.search };
+  });
+  await setRange('creatorCritRange', 85);
+  await settle(page);
+  const crC85 = await recView();
+  check('Creator Archives: the Critical slider at 85 keeps only creators critics score 85 or more, as many as it says',
+    crC85.n > 0 && crC85.n < crAll.n && crC85.n === crC85.critN && crC85.crit.every(v => v >= 85) && crC85.critV === '85+' && crC85.reset && /crCrit=85/.test(crC85.url),
+    JSON.stringify(crC85.crit));
+  await setRange('creatorAudRange', 85);
+  await settle(page);
+  const crCA = await recView();
+  check('Creator Archives: the Audience slider stacks with the Critical one',
+    crCA.n > 0 && crCA.n <= crC85.n && crCA.n === crCA.audN && crCA.aud.every(v => v >= 85) && crCA.crit.every(v => v >= 85) && /crAud=85/.test(crCA.url),
+    JSON.stringify(crCA));
+  await setRange('creatorCritRange', 50);
+  await setRange('creatorAudRange', 50);
+  await settle(page);
+  check('Creator Archives: Critical and Audience back at Any filter nothing', (await creatorView()).n === crAll.n);
   await page.selectOption('#creatorOwnSel', 'untried');
   await settle(page);
   const crUntried = await creatorView();
