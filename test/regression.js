@@ -3808,6 +3808,63 @@ const readWL = (page, id) => page.evaluate((i) => {
   try { return JSON.parse(localStorage.getItem('omniLedgerWatchlist') || '{}')[i] || null; } catch (e) { return null; }
 }, id);
 
+// To Buy: a second shelf that lives only in the Watchlist tab. A cart in the corner of a saved,
+// unfinished card moves it out of Up Next into the To Buy filter, and back; nothing else in the app
+// (cards, nav count, Surprise Me's Up Next pool) treats it as Up Next.
+async function runToBuyFlow(browser, file) {
+  const { page, pageErrors } = await bootSample(browser, file);
+  const ids = await page.evaluate(() => {
+    const WLraw = JSON.parse(localStorage.getItem('omniLedgerWatchlist') || '{}');
+    return window.ALL.filter(x => !WLraw[x.id]).slice(0, 2).map(x => x.id);
+  });
+  await page.evaluate((a) => { a.forEach(i => window.wlToggle(i)); window.switchView('watchlist'); }, ids);
+  await page.click('#wlFilter button[data-wf="todo"]');
+  const queuedBefore = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('omniLedgerWatchlist'))).filter(e => !e.watched && !e.buy).length);
+  check('a saved, unfinished card has a cart button in its corner',
+    await readWhen(page, (i) => !!document.querySelector('#wlGrid .wlItem[data-id="' + i + '"] .wlBuyBtn'), ids[0], 5000));
+
+  await page.click('#wlGrid .wlItem[data-id="' + ids[0] + '"] .wlBuyBtn');
+  await settle(page);
+  const moved = await readWL(page, ids[0]);
+  check('tapping the cart flags the entry to buy and keeps it saved', !!moved && moved.buy === true && moved.watched === false);
+  check('it leaves Up Next', await page.evaluate((i) => !document.querySelector('#wlGrid .wlItem[data-id="' + i + '"]'), ids[0]));
+  check('the nav count and the filter counts drop it from Up Next', await page.evaluate((n) => {
+    const upNext = document.querySelector('#wlFilter button[data-wf="todo"]').textContent;
+    const toBuy = document.querySelector('#wlFilter button[data-wf="buy"]').textContent;
+    const nav = document.getElementById('wlNavCount').textContent;
+    return upNext === 'Up Next (' + (n - 1) + ')' && /^To Buy \(\d+\)$/.test(toBuy) && toBuy !== 'To Buy (0)' && (n - 1 === 0 ? nav === '' : nav === '(' + (n - 1) + ')');
+  }, queuedBefore));
+  check('the toast offers Undo', await page.evaluate(() => !!document.querySelector('#appToast.show [data-toast="unbuy"]')));
+
+  await page.click('#wlFilter button[data-wf="buy"]');
+  check('the To Buy filter lists it, marked on, with a way back',
+    await readWhen(page, (i) => {
+      const row = document.querySelector('#wlGrid .wlItem[data-id="' + i + '"]');
+      return !!row && row.querySelector('.wlBuyBtn.on') && row.querySelector('.wlUnbuy') ? true : false;
+    }, ids[0], 5000));
+  check('Surprise Me\'s Up Next pool skips it', await page.evaluate((i) => !Object.keys(JSON.parse(localStorage.getItem('omniLedgerWatchlist'))).filter(window.wlQueued).includes(i), ids[0]));
+  await page.reload();
+  await waitForBoot(page);
+  check('To Buy survives a reload', !!(await readWL(page, ids[0])) && (await readWL(page, ids[0])).buy === true);
+
+  await page.evaluate(() => window.switchView('watchlist'));
+  await page.click('#wlFilter button[data-wf="buy"]');
+  await page.click('#wlGrid .wlItem[data-id="' + ids[0] + '"] .wlUnbuy');
+  await settle(page);
+  const back = await readWL(page, ids[0]);
+  check('moving it back clears the flag and returns it to Up Next', !!back && !('buy' in back) && back.watched === false);
+
+  // Completing a To Buy title clears the flag; a completed card has no cart.
+  await page.click('#wlGrid .wlItem[data-id="' + ids[1] + '"] .wlBuyBtn').catch(() => {});
+  await page.evaluate((i) => { window.wlSetBuy(i, true); window.wlSetDone(i, true); }, ids[1]);
+  const done = await readWL(page, ids[1]);
+  check('completing a title takes it off To Buy', !!done && done.watched === true && !('buy' in done));
+  check('To Buy never applies to a title that is not saved or is finished',
+    await page.evaluate((i) => window.wlSetBuy(i, true) === false && window.wlSetBuy('no-such-title', true) === false, ids[1]));
+  check('no uncaught page errors', pageErrors.length === 0);
+  await page.close();
+}
+
 // Completed (watched / read / played): marked from any card, filed under the Watchlist tab's
 // Completed section, filterable in the Global Controller, and kept out of every "what next" list.
 async function runCompletedFlow(browser, file) {
@@ -5277,6 +5334,7 @@ async function runFlow(browser, name, fn) {
     await runFlow(browser, t + ' — personal ratings (migration, popup, GOAT Match blend, filters)', () => runRatingFlow(browser, t));
     await runFlow(browser, t + ' — tab filters, search/sort, URL bookmarking', () => runTabFiltersFlow(browser, t));
     await runFlow(browser, t + ' — completed (watched / read / played)', () => runCompletedFlow(browser, t));
+    await runFlow(browser, t + ' — Watchlist To Buy shelf', () => runToBuyFlow(browser, t));
     await runFlow(browser, t + ' — franchise / standalone filter', () => runFranchiseFilterFlow(browser, t));
     await runFlow(browser, t + ' — remembering filters (restore offer, Show count)', () => runRestoreFiltersFlow(browser, t));
     await runFlow(browser, t + ' — render performance (memoized lookups, lazy card panels)', () => runRenderPerfFlow(browser, t));

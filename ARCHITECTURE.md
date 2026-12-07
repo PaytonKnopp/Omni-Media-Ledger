@@ -127,7 +127,15 @@ from those rows rather than treating it as new.
 { watched: false, added: <ms> }                                 Up Next (saved with the ♡)
 { watched: true,  added: <ms>, doneAt: <ms> }                   Completed, after being in Up Next
 { watched: true,  added: <ms>, doneAt: <ms>, logOnly: true }    Completed straight from a card
+{ watched: false, added: <ms>, buy: true }                      To Buy (see below)
 ```
+
+`buy` is the Watchlist tab's own second shelf: the cart in the corner of an Up Next card flags the entry,
+which moves it out of Up Next (the nav count, Est. Backlog and Surprise Me's Up Next pool all use
+`wlQueued()`, which excludes it) into the **To Buy** filter until it is moved back. It exists only on
+saved, unfinished entries — completing a title clears it — and is written only by `wlSetBuy()`. It is a
+flag on the same entry rather than a separate store, so it syncs and merges title by title like the rest
+and never reaches the profile, the scoring pass or any card outside the Watchlist tab.
 
 `logOnly` is what makes undo behave: undoing a completion that was never queued deletes the entry,
 while undoing one that was queued puts it back in Up Next. `doneAt` is editable from the Watchlist

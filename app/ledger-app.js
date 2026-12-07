@@ -206,7 +206,7 @@ function wlSetDone(id,v){
  const e=WL[id];
  if(v){
   if(!e)WL[id]={watched:true,added:Date.now(),doneAt:Date.now(),logOnly:true};
-  else if(!e.watched){e.watched=true;e.doneAt=Date.now();}
+  else if(!e.watched){e.watched=true;e.doneAt=Date.now();delete e.buy;}
   else return;
  }else{
   if(!e||!e.watched)return;
@@ -216,6 +216,22 @@ function wlSetDone(id,v){
  wlSave();
 }
 function wlSetDoneDate(id,ms){syncFromStorage();const e=WL[id];if(!e||!e.watched)return;if(ms)e.doneAt=ms;else delete e.doneAt;wlSave();}
+/* To Buy is a second shelf inside the Watchlist tab and nowhere else: a saved title can be flagged
+   `buy:true`, which moves it out of Up Next into its own list until it is moved back. It is a flag on
+   the same entry (not a separate store), so it syncs, exports and merges title by title with
+   everything else on the watchlist, and it never touches the taste profile or the scoring pass.
+   Completing a title clears it. Only a saved, unfinished title can carry it. */
+function wlBuying(id){const e=WL[id];return !!(e&&e.buy&&!e.watched);}
+function wlQueued(id){const e=WL[id];return !!(e&&!e.watched&&!e.buy);}
+function wlSetBuy(id,v){
+ syncFromStorage();
+ const e=WL[id];
+ if(!e||e.watched)return false;
+ if(v){if(e.buy)return false;e.buy=true;}
+ else{if(!e.buy)return false;delete e.buy;}
+ wlSave();
+ return true;
+}
 const DONE_VERB={movie:'Watched',tv:'Watched',game:'Played',book:'Read'};
 function doneVerb(it){return DONE_VERB[it&&it.kind]||'Completed';}
 
@@ -2576,7 +2592,7 @@ document.addEventListener('click',e=>{const pe=e.target.closest('.profEditBtn');
 /* ===================== ROUTING & BINDINGS ===================== */
 // The nav badge counts what is still waiting (Up Next), not the whole list: a Completed history of
 // a few hundred titles is a record, not a to-do, and should not read as a growing backlog.
-function updateWlNav(){const c=Object.keys(WL).filter(id=>!WL[id].watched).length;const el=$('#wlNavCount');if(el)el.textContent=c?('('+c+')'):'';}
+function updateWlNav(){const c=Object.keys(WL).filter(wlQueued).length;const el=$('#wlNavCount');if(el)el.textContent=c?('('+c+')'):'';}
 function wlItems(){return Object.keys(WL).map(id=>byId.get(id)).filter(Boolean);}
 // Per-kind time-to-finish estimate. Movies use the real runtime field; TV assumes ~8hrs/season
 // (a reasonable prestige-TV average); games strip the "~" the corpus already prefixes hour
@@ -2596,9 +2612,10 @@ function formatHours(h){return h>=48?Math.round(h/24)+' days':Math.round(h)+' hr
 // timezone never reads back as the day before in another.
 function dateInputValue(ms){if(!ms)return '';const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function msFromDateInput(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?new Date(+m[1],+m[2]-1,+m[3],12).getTime():null;}
+const CART_SVG='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.1a2 2 0 0 0 2-1.5L21 7H6"/></svg>';
 function renderWatchlist(){
  const items=wlItems();
- const watched=items.filter(x=>WL[x.id].watched),todo=items.filter(x=>!WL[x.id].watched);
+ const watched=items.filter(x=>WL[x.id].watched),buying=items.filter(x=>wlBuying(x.id)),todo=items.filter(x=>wlQueued(x.id));
  const backlogHrs=todo.reduce((s,x)=>s+estimateHours(x),0);
  const avg=items.length?Math.round(items.reduce((s,x)=>s+x.ovr,0)/items.length):0;
  const thisYear=new Date().getFullYear();
@@ -2607,7 +2624,7 @@ function renderWatchlist(){
  $('#wlStats').innerHTML=[['Up Next',todo.length,null],['Completed',watched.length,'Everything you have marked watched, read or played \u2014 from this tab or from the \u2713 on any card'],['Done in '+thisYear,doneThisYear,'Completed this calendar year (titles marked before completion dates were recorded are not counted)'],['Est. Backlog',todo.length?formatHours(backlogHrs):'\u2014',BACKLOG_TITLE],['Avg Quality',avg||'\u2014',null]]
   .map(s=>'<div class="panel p-3 text-center"'+(s[2]?' title="'+esc(s[2])+'"':'')+'><div class="text-xl font-extrabold text-slate-50 tabular-nums">'+s[1]+(s[2]===BACKLOG_TITLE?' <span style="font-size:9px;color:#64748b">(est.)</span>':'')+'</div><div class="lbl mt-1">'+s[0]+'</div></div>').join('');
  const wf=state.wlFilter||'todo',wt=state.wlType||'all',wq=(state.wlSearchQ||'').trim().toLowerCase(),ws=state.wlSort||'added';
- let list=wf==='todo'?todo:wf==='done'?watched:items;
+ let list=wf==='todo'?todo:wf==='buy'?buying:wf==='done'?watched:items;
  if(wt!=='all')list=list.filter(x=>x.kind===wt);
  if(wq){const m=worksMatching(wq);if(m)list=list.filter(x=>m.has(x.id));}
  // "Recently completed" puts finished titles first, newest completion first (undated ones after
@@ -2616,12 +2633,13 @@ function renderWatchlist(){
  list=list.slice().sort(ws==='title'?(a,b)=>a.title.localeCompare(b.title):ws==='match'?(a,b)=>b.gm-a.gm:ws==='rating'?(a,b)=>b.ovr-a.ovr:ws==='year'?(a,b)=>b.year-a.year:ws==='done'?(a,b)=>(doneKey(b)-doneKey(a))||((WL[b.id].added||0)-(WL[a.id].added||0)):(a,b)=>(WL[b.id].added||0)-(WL[a.id].added||0));
  // Filter-button labels carry their base text in data-label so counts can be appended on every
  // re-render without accumulating "(n) (n)" from the previous render.
- $$('#wlFilter button').forEach(b=>{const n=b.dataset.wf==='all'?items.length:b.dataset.wf==='todo'?todo.length:watched.length;b.textContent=b.dataset.label+' ('+n+')';});
+ $$('#wlFilter button').forEach(b=>{const n=b.dataset.wf==='all'?items.length:b.dataset.wf==='todo'?todo.length:b.dataset.wf==='buy'?buying.length:watched.length;b.textContent=b.dataset.label+' ('+n+')';});
  $$('#wlTypeSeg button').forEach(b=>{const n=b.dataset.wt==='all'?items.length:items.filter(x=>x.kind===b.dataset.wt).length;b.textContent=b.dataset.label+' ('+n+')';});
  const today=dateInputValue(Date.now());
  const emptyMsg=!items.length?'Nothing saved yet \u2014 tap the \u2661 on any card to build your backlog, or \u2713 to log something you have finished.'
   :(wf==='done'&&!watched.length&&wt==='all'&&!wq)?'Nothing completed yet \u2014 tap \u2713 Watched / Read / Played on any card, or \u201cMark completed\u201d here.'
-  :(wf==='todo'&&!todo.length&&wt==='all'&&!wq)?'Your Up Next is clear \u2014 everything here is completed. Tap the \u2661 on any card to queue something new, or switch to All or Completed to see your history.'
+  :(wf==='buy'&&!buying.length&&wt==='all'&&!wq)?'Nothing to buy yet \u2014 tap the cart on any Up Next title to move it here.'
+  :(wf==='todo'&&!todo.length&&wt==='all'&&!wq)?(buying.length?'Your Up Next is clear \u2014 what\u2019s left is on your To Buy list.':'Your Up Next is clear \u2014 everything here is completed. Tap the \u2661 on any card to queue something new, or switch to All or Completed to see your history.')
   :'Nothing matches this filter.';
  $('#wlGrid').innerHTML=list.length?list.map(x=>{const k=KM[x.kind];const e=WL[x.id];const done=e.watched;const verb=doneVerb(x);
   // The date is the input itself (no second, read-only copy of it beside it): stamped on
@@ -2629,12 +2647,18 @@ function renderWatchlist(){
   // before dates were recorded.
   const doneLine=done?'<label class="flex items-center gap-1.5 flex-wrap mt-1.5 text-[11px]" style="color:'+DONE_COLOR+'" title="When you finished it \u2014 change it if you are logging something from before"><span>\u2713 '+verb+(e.doneAt?' on':' \u00b7 add a date')+'</span>'
    +'<input type="date" class="wlDoneDate inp" data-id="'+x.id+'" value="'+dateInputValue(e.doneAt)+'" max="'+today+'" aria-label="Date '+verb.toLowerCase()+'" style="width:auto;padding:1px 6px;font-size:11px"/></label>':'';
-  return '<div class="panel p-3 flex gap-3 items-start wlItem'+(done?' wlItemDone':'')+'" data-id="'+x.id+'">'
+  const buy=wlBuying(x.id);
+  // The cart sits in the card's top-right corner and only exists here, on saved titles that are not
+  // completed yet: tap it to move the title to To Buy, tap it again to send it back to Up Next.
+  const buyBtn=done?'':'<button type="button" class="wlBuyBtn'+(buy?' on':'')+'" data-id="'+x.id+'" aria-pressed="'+buy+'" aria-label="'+(buy?'On your To Buy list \u2014 move back to Up Next':'Move to To Buy')+'" title="'+(buy?'On your To Buy list \u2014 tap to move back to Up Next':'Move to To Buy')+'">'+CART_SVG+'</button>';
+  return '<div class="panel p-3 flex gap-3 items-start wlItem'+(done?' wlItemDone':buy?' wlItemBuy':'')+'" data-id="'+x.id+'">'
+   +buyBtn
    +matchRingHTML(x,k.c,38)
-   +'<div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 flex-wrap"><span class="goatJump text-[13px] font-semibold text-slate-100 cursor-pointer hover:text-teal-300" data-q="'+esc(x.title)+'" title="Open '+esc(x.title)+' in the Global Controller">'+esc(x.title)+'</span><span class="chip" style="color:'+k.c+';border-color:'+k.c+'44">'+k.label+'</span><span class="chip" style="color:#fbbf24;border-color:#fbbf2444" title="Your GOAT-fingerprint match score">\u2605'+x.gm+' match</span>'+(typeof x.myRating==='number'?'<span class="chip" style="color:#5eead4;border-color:#5eead455" title="Your rating">\u2605 '+x.myRating.toFixed(1)+'/10</span>':'')+'</div>'
+   +'<div class="wlBody flex-1 min-w-0"><div class="flex items-center gap-1.5 flex-wrap"><span class="goatJump text-[13px] font-semibold text-slate-100 cursor-pointer hover:text-teal-300" data-q="'+esc(x.title)+'" title="Open '+esc(x.title)+' in the Global Controller">'+esc(x.title)+'</span><span class="chip" style="color:'+k.c+';border-color:'+k.c+'44">'+k.label+'</span>'+(buy&&wf!=='buy'?'<span class="chip wlBuyChip" title="On your To Buy list">To Buy</span>':'')+'<span class="chip" style="color:#fbbf24;border-color:#fbbf2444" title="Your GOAT-fingerprint match score">\u2605'+x.gm+' match</span>'+(typeof x.myRating==='number'?'<span class="chip" style="color:#5eead4;border-color:#5eead455" title="Your rating">\u2605 '+x.myRating.toFixed(1)+'/10</span>':'')+'</div>'
    +'<div class="text-[11px] text-slate-400 mt-0.5 truncate">'+x.year+' \u00b7 '+esc(x.creator)+' \u00b7 <span title="Estimated from runtime/season count/playtime/page count \u2014 not a guarantee">~'+formatHours(estimateHours(x))+'</span></div>'
    +doneLine
    +'<div class="flex gap-1.5 mt-2 flex-wrap"><button type="button" class="wlDone presetBtn" data-id="'+x.id+'" aria-pressed="'+done+'" title="'+(done?'Click to mark as not yet '+verb.toLowerCase()+(e.logOnly?' (removes it from this list \u2014 it was never in Up Next)':' (back to Up Next)'):'Mark this '+verb.toLowerCase())+'" style="'+(done?'color:'+DONE_COLOR+';border-color:'+DONE_COLOR+'55':'')+'">'+(done?'\u2713 Completed \u00b7 click to undo':'\u2713 Mark '+verb.toLowerCase())+'</button>'
+   +(buy?'<button type="button" class="wlUnbuy presetBtn" data-id="'+x.id+'" title="Take it off your To Buy list and put it back in Up Next">\u21a9 Back to Up Next</button>':'')
    +(done&&x.myRating==null?'<button type="button" class="wlRate presetBtn" data-id="'+x.id+'" title="Rate it 0\u201310 \u2014 optional, and it sharpens your match scores">\u2606 Rate</button>':'')
    +'<button type="button" class="wlRemove presetBtn" data-id="'+x.id+'" title="Remove from your watchlist entirely'+(done?' (also forgets that you completed it)':'')+'" style="color:#fca5a5;border-color:#fca5a544">Remove</button></div>'
    +'</div></div>';}).join(''):'<div class="col-span-full text-center text-slate-500 text-sm py-12">'+emptyMsg+'</div>';
@@ -3803,7 +3827,7 @@ function spinCandidates(){
  if(spinScope.medium!=='any')pool=pool.filter(x=>x.kind===spinScope.medium);
  if(spinScope.pool==='owned')pool=pool.filter(x=>x.owned);
  else if(spinScope.pool==='discover')pool=pool.filter(isUntried);
- else if(spinScope.pool==='queue')pool=pool.filter(x=>wlHas(x.id)&&!wlDone(x.id));
+ else if(spinScope.pool==='queue')pool=pool.filter(x=>wlQueued(x.id));
  var timeMax=$('#spinTime')?parseInt($('#spinTime').value,10)||0:0;
  if(timeMax>0)pool=pool.filter(x=>x.kind!=='movie'||!x.mins||x.mins<=timeMax);
  var mood=$('#spinMood')?$('#spinMood').value:'any';
@@ -3825,7 +3849,7 @@ function renderSpinResult(it,cands){
  var badge=it.owned?'<span class="text-[10px] px-1.5 py-0.5 rounded" style="background:#14532d;color:#4ade80">\u2713 OWNED'+(it.physFormat?' \u00b7 '+esc(it.physFormat):'')+'</span>':'<span class="text-[10px] px-1.5 py-0.5 rounded" style="background:#3b0764;color:#e879f9">DISCOVER</span>';
  // A finished title is not a "discovery", owned or not.
  if(wlDone(it.id))badge=(it.owned?badge+' ':'')+'<span class="text-[10px] px-1.5 py-0.5 rounded" style="background:#0c4a6e;color:#7dd3fc">\u2713 '+doneVerb(it).toUpperCase()+'</span>';
- else if(wlHas(it.id))badge+=' <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:#4c0519;color:#fda4af">\u2665 UP NEXT</span>';
+ else if(wlQueued(it.id))badge+=' <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:#4c0519;color:#fda4af">\u2665 UP NEXT</span>';
  var whyR=whyRecommended(it);
  var el=$('#surprisePanel');
  el.classList.remove('hidden');el.dataset.mode='spin';
@@ -3855,7 +3879,7 @@ function renderSpinResult(it,cands){
 function doSpin(){
  var cands=spinCandidates();
  var panel=$('#surprisePanel');panel.dataset.mode='spin';
- if(!cands.length){panel.classList.remove('hidden');panel.innerHTML='<div class="panel p-4 text-center text-slate-400 text-sm">'+(spinScope.pool==='queue'&&!Object.keys(WL).some(id=>!wlDone(id))?'Your Up Next is empty \u2014 tap the \u2661 on anything you want to get to, then spin from it here.':'No works match this scope \u2014 loosen a filter and spin again.')+'</div>';return;}
+ if(!cands.length){panel.classList.remove('hidden');panel.innerHTML='<div class="panel p-4 text-center text-slate-400 text-sm">'+(spinScope.pool==='queue'&&!Object.keys(WL).some(wlQueued)?'Your Up Next is empty \u2014 tap the \u2661 on anything you want to get to, then spin from it here.':'No works match this scope \u2014 loosen a filter and spin again.')+'</div>';return;}
  // brief spin animation cycling titles, then settle
  panel.classList.remove('hidden');
  var frames=10,i=0;
@@ -4779,7 +4803,7 @@ function afterWatchStateChange(id){
 }
 function setDoneFromUI(id,v){
  const it=byId.get(id);if(!it)return;
- const wasQueued=wlHas(id)&&!wlDone(id);
+ const wasQueued=wlQueued(id);
  wlSetDone(id,v);
  afterWatchStateChange(id);
  if(v)showDoneToast(it,wasQueued);
@@ -4816,6 +4840,7 @@ document.addEventListener('click',function(e){
  hideToast();
  if(!id||act==='close')return;
  if(act==='undo')setDoneFromUI(id,false);
+ else if(act==='unbuy')setBuyFromUI(id,false);
  else if(act==='rate')openRateGate(id);
  else if(act==='view'){
   state.wlFilter='done';
@@ -5545,8 +5570,24 @@ on('#wlTypeSeg','click',e=>{const b=e.target.closest('button');if(!b)return;stat
 on('#wlSortSel','change',e=>{state.wlSort=e.target.value;renderWatchlist();scheduleURLSync();});
 let wlSearchT=null;
 on('#wlSearch','input',e=>{clearTimeout(wlSearchT);const v=e.target.value;wlSearchT=setTimeout(()=>{state.wlSearchQ=v;renderWatchlist();scheduleURLSync();},120);});
-on('#wlGrid','click',e=>{const dn=e.target.closest('.wlDone'),rm=e.target.closest('.wlRemove'),rt=e.target.closest('.wlRate');
- if(dn){setDoneFromUI(dn.dataset.id,!wlDone(dn.dataset.id));}
+// Move a saved title to or from To Buy. It is a flag on the watchlist entry, so nothing outside the
+// Watchlist tab (cards, scoring, recommendations) has anything to redraw beyond the nav count.
+function setBuyFromUI(id,v){
+ const it=byId.get(id);if(!it)return;
+ if(!wlSetBuy(id,v))return;
+ updateWlNav();
+ renderWatchlist();
+ if(v){
+  const t=showToast('<span class="toastMsg"><b style="color:#fbbf24">To Buy</b> \u00b7 '+esc(it.title)+' <span class="toastSub">moved from Up Next to Watchlist \u203a To Buy</span></span>'
+   +'<span class="toastActions"><button type="button" class="presetBtn" data-toast="unbuy">Undo</button></span>'
+   +'<button type="button" class="toastClose" data-toast="close" aria-label="Dismiss">\u2715</button>',5000);
+  t.dataset.id=id;
+ }else hideToast();
+}
+on('#wlGrid','click',e=>{const dn=e.target.closest('.wlDone'),rm=e.target.closest('.wlRemove'),rt=e.target.closest('.wlRate'),by=e.target.closest('.wlBuyBtn'),ub=e.target.closest('.wlUnbuy');
+ if(by){setBuyFromUI(by.dataset.id,!wlBuying(by.dataset.id));}
+ else if(ub){setBuyFromUI(ub.dataset.id,false);}
+ else if(dn){setDoneFromUI(dn.dataset.id,!wlDone(dn.dataset.id));}
  else if(rt){openRateGate(rt.dataset.id);}
  else if(rm){wlToggle(rm.dataset.id);afterWatchStateChange(rm.dataset.id);}});
 on('#wlGrid','change',e=>{const d=e.target.closest('.wlDoneDate');if(!d)return;
@@ -5554,7 +5595,7 @@ on('#wlGrid','change',e=>{const d=e.target.closest('.wlDoneDate');if(!d)return;
  const ms=msFromDateInput(d.value);wlSetDoneDate(d.dataset.id,ms&&ms<=Date.now()+864e5?ms:null);renderWatchlist();});
 on('#wlRecs','click',e=>{const a=e.target.closest('.wlAdd');if(a){wlToggle(a.dataset.id);afterWatchStateChange(a.dataset.id);}});
 on('#wlClear','click',()=>{if(typeof confirm==='undefined'||confirm('Clear your entire watchlist? This removes Up Next and your Completed history.')){const ids=Object.keys(WL);WL={};wlSave();ids.forEach(refreshDoneUI);afterWatchStateChange(ids[0]||'');renderWatchlist();}});
-on('#wlExport','click',()=>{const items=wlItems().map(x=>{const e=WL[x.id],o={title:x.title,year:x.year,medium:KM[x.kind].label,watched:!!e.watched};if(e.watched&&e.doneAt)o.completedOn=dateInputValue(e.doneAt);if(typeof x.myRating==='number')o.myRating=x.myRating;return o;});
+on('#wlExport','click',()=>{const items=wlItems().map(x=>{const e=WL[x.id],o={title:x.title,year:x.year,medium:KM[x.kind].label,watched:!!e.watched};if(wlBuying(x.id))o.toBuy=true;if(e.watched&&e.doneAt)o.completedOn=dateInputValue(e.doneAt);if(typeof x.myRating==='number')o.myRating=x.myRating;return o;});
  const blob=new Blob([JSON.stringify(items,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-watchlist.json';a.click();});
 
 /* ===================== BOOT ===================== */
@@ -5946,5 +5987,5 @@ var _rzT;window.addEventListener('resize',function(){clearTimeout(_rzT);_rzT=set
  // The per-card corpus lookups, so the suite can hold their memoized versions to the original
  // full-scan behaviour (see derivedLookups).
  window.isUntried=isUntried;window.inFranchise=inFranchise;window.franchiseOf=franchiseOf;
- window.whyRecommended=whyRecommended;window.crossThread=crossThread;window.wlDone=wlDone;window.crossMediumPairings=crossMediumPairings;
+ window.whyRecommended=whyRecommended;window.crossThread=crossThread;window.wlDone=wlDone;window.wlQueued=wlQueued;window.wlSetBuy=wlSetBuy;window.wlSetDone=wlSetDone;window.wlToggle=wlToggle;window.crossMediumPairings=crossMediumPairings;
 }
