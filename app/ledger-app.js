@@ -206,12 +206,14 @@ function wlSetDone(id,v){
  const e=WL[id];
  if(v){
   if(!e)WL[id]={watched:true,added:Date.now(),doneAt:Date.now(),logOnly:true};
-  else if(!e.watched){e.watched=true;e.doneAt=Date.now();delete e.buy;}
+  else if(!e.watched){e.watched=true;e.doneAt=Date.now();}
   else return;
  }else{
   if(!e||!e.watched)return;
-  if(e.logOnly)delete WL[id];
-  else{e.watched=false;delete e.doneAt;}
+  // A log-only entry was never saved, so undoing it forgets it -- unless it is on To Buy, which keeps
+  // it as a plain To Buy entry (no longer "log only": it is now something you saved on purpose).
+  if(e.logOnly&&!e.buy)delete WL[id];
+  else{e.watched=false;delete e.doneAt;delete e.logOnly;}
  }
  wlSave();
 }
@@ -220,13 +222,14 @@ function wlSetDoneDate(id,ms){syncFromStorage();const e=WL[id];if(!e||!e.watched
    `buy:true`, which moves it out of Up Next into its own list until it is moved back. It is a flag on
    the same entry (not a separate store), so it syncs, exports and merges title by title with
    everything else on the watchlist, and it never touches the taste profile or the scoring pass.
-   Completing a title clears it. Only a saved, unfinished title can carry it. */
-function wlBuying(id){const e=WL[id];return !!(e&&e.buy&&!e.watched);}
+   It is independent of Completed: you can watch something and still want to own it, so finishing a
+   title leaves it on To Buy, and a title can be both. Only a title on the watchlist can carry it. */
+function wlBuying(id){const e=WL[id];return !!(e&&e.buy);}
 function wlQueued(id){const e=WL[id];return !!(e&&!e.watched&&!e.buy);}
 function wlSetBuy(id,v){
  syncFromStorage();
  const e=WL[id];
- if(!e||e.watched)return false;
+ if(!e)return false;
  if(v){if(e.buy)return false;e.buy=true;}
  else{if(!e.buy)return false;delete e.buy;}
  wlSave();
@@ -2648,19 +2651,20 @@ function renderWatchlist(){
   const doneLine=done?'<label class="flex items-center gap-1.5 flex-wrap mt-1.5 text-[11px]" style="color:'+DONE_COLOR+'" title="When you finished it \u2014 change it if you are logging something from before"><span>\u2713 '+verb+(e.doneAt?' on':' \u00b7 add a date')+'</span>'
    +'<input type="date" class="wlDoneDate inp" data-id="'+x.id+'" value="'+dateInputValue(e.doneAt)+'" max="'+today+'" aria-label="Date '+verb.toLowerCase()+'" style="width:auto;padding:1px 6px;font-size:11px"/></label>':'';
   const buy=wlBuying(x.id);
-  // The cart sits in the card's top-right corner and only exists here, on saved titles that are not
-  // completed yet: tap it to move the title to To Buy, tap it again to send it back to Up Next.
-  const buyBtn=done?'':'<button type="button" class="wlBuyBtn'+(buy?' on':'')+'" data-id="'+x.id+'" aria-pressed="'+buy+'" aria-label="'+(buy?'On your To Buy list \u2014 move back to Up Next':'Move to To Buy')+'" title="'+(buy?'On your To Buy list \u2014 tap to move back to Up Next':'Move to To Buy')+'">'+CART_SVG+'</button>';
-  return '<div class="panel p-3 flex gap-3 items-start wlItem'+(done?' wlItemDone':buy?' wlItemBuy':'')+'" data-id="'+x.id+'">'
+  // The cart sits in the card's top-right corner, on every card in this tab: tap it to put the title
+  // on To Buy, tap it again to take it off (back to Up Next, or just off the list if it is completed).
+  const offLabel=done?'On your To Buy list \u2014 tap to take it off':'On your To Buy list \u2014 tap to move back to Up Next';
+  const buyBtn='<button type="button" class="wlBuyBtn'+(buy?' on':'')+'" data-id="'+x.id+'" aria-pressed="'+buy+'" aria-label="'+(buy?offLabel:'Add to To Buy')+'" title="'+(buy?offLabel:done?'Add to To Buy \u2014 you can still want to own it':'Move to To Buy')+'">'+CART_SVG+'</button>';
+  return '<div class="panel p-3 flex gap-3 items-start wlItem'+(done?' wlItemDone':'')+(buy?' wlItemBuy':'')+'" data-id="'+x.id+'">'
    +buyBtn
    +matchRingHTML(x,k.c,38)
    +'<div class="wlBody flex-1 min-w-0"><div class="flex items-center gap-1.5 flex-wrap"><span class="goatJump text-[13px] font-semibold text-slate-100 cursor-pointer hover:text-teal-300" data-q="'+esc(x.title)+'" title="Open '+esc(x.title)+' in the Global Controller">'+esc(x.title)+'</span><span class="chip" style="color:'+k.c+';border-color:'+k.c+'44">'+k.label+'</span>'+(buy&&wf!=='buy'?'<span class="chip wlBuyChip" title="On your To Buy list">To Buy</span>':'')+'<span class="chip" style="color:#fbbf24;border-color:#fbbf2444" title="Your GOAT-fingerprint match score">\u2605'+x.gm+' match</span>'+(typeof x.myRating==='number'?'<span class="chip" style="color:#5eead4;border-color:#5eead455" title="Your rating">\u2605 '+x.myRating.toFixed(1)+'/10</span>':'')+'</div>'
    +'<div class="text-[11px] text-slate-400 mt-0.5 truncate">'+x.year+' \u00b7 '+esc(x.creator)+' \u00b7 <span title="Estimated from runtime/season count/playtime/page count \u2014 not a guarantee">~'+formatHours(estimateHours(x))+'</span></div>'
    +doneLine
-   +'<div class="flex gap-1.5 mt-2 flex-wrap"><button type="button" class="wlDone presetBtn" data-id="'+x.id+'" aria-pressed="'+done+'" title="'+(done?'Click to mark as not yet '+verb.toLowerCase()+(e.logOnly?' (removes it from this list \u2014 it was never in Up Next)':' (back to Up Next)'):'Mark this '+verb.toLowerCase())+'" style="'+(done?'color:'+DONE_COLOR+';border-color:'+DONE_COLOR+'55':'')+'">'+(done?'\u2713 Completed \u00b7 click to undo':'\u2713 Mark '+verb.toLowerCase())+'</button>'
-   +(buy?'<button type="button" class="wlUnbuy presetBtn" data-id="'+x.id+'" title="Take it off your To Buy list and put it back in Up Next">\u21a9 Back to Up Next</button>':'')
+   +'<div class="flex gap-1.5 mt-2 flex-wrap"><button type="button" class="wlDone presetBtn" data-id="'+x.id+'" aria-pressed="'+done+'" title="'+(done?'Click to mark as not yet '+verb.toLowerCase()+(e.logOnly&&!buy?' (removes it from this list \u2014 it was never in Up Next)':buy?' (it stays on To Buy)':' (back to Up Next)'):'Mark this '+verb.toLowerCase())+'" style="'+(done?'color:'+DONE_COLOR+';border-color:'+DONE_COLOR+'55':'')+'">'+(done?'\u2713 Completed \u00b7 click to undo':'\u2713 Mark '+verb.toLowerCase())+'</button>'
+   +(buy?'<button type="button" class="wlUnbuy presetBtn" data-id="'+x.id+'" title="'+(done?'Take it off your To Buy list':'Take it off your To Buy list and put it back in Up Next')+'">'+(done?'\u2715 Off To Buy':'\u21a9 Back to Up Next')+'</button>':'')
    +(done&&x.myRating==null?'<button type="button" class="wlRate presetBtn" data-id="'+x.id+'" title="Rate it 0\u201310 \u2014 optional, and it sharpens your match scores">\u2606 Rate</button>':'')
-   +'<button type="button" class="wlRemove presetBtn" data-id="'+x.id+'" title="Remove from your watchlist entirely'+(done?' (also forgets that you completed it)':'')+'" style="color:#fca5a5;border-color:#fca5a544">Remove</button></div>'
+   +'<button type="button" class="wlRemove presetBtn" data-id="'+x.id+'" title="Remove from your watchlist entirely'+(done?' (also forgets that you completed it)':'')+(buy?(done?' and takes it off To Buy':' (also takes it off To Buy)'):'')+'" style="color:#fca5a5;border-color:#fca5a544">Remove</button></div>'
    +'</div></div>';}).join(''):'<div class="col-span-full text-center text-slate-500 text-sm py-12">'+emptyMsg+'</div>';
  // Something to get to next: not already on the list (queued or finished), and not something you
  // have already told the app about -- owned, tiered or rated. Those used to fill this column (a
@@ -4826,7 +4830,7 @@ function showToast(html,ms){
 function showDoneToast(it,wasQueued){
  const verb=doneVerb(it);
  const t=showToast('<span class="toastMsg"><b style="color:'+DONE_COLOR+'">\u2713 '+verb+'</b> \u00b7 '+esc(it.title)
-  +' <span class="toastSub">'+(wasQueued?'moved from Up Next to':'added to')+' Watchlist \u203a Completed</span></span>'
+  +' <span class="toastSub">'+(wasQueued?'moved from Up Next to':'added to')+' Watchlist \u203a Completed'+(wlBuying(it.id)?' \u00b7 still on To Buy':'')+'</span></span>'
   +'<span class="toastActions">'
   +(it.myRating==null?'<button type="button" class="presetBtn" data-toast="rate">\u2606 Rate it</button>':'')
   +'<button type="button" class="presetBtn" data-toast="view">View</button>'
@@ -5578,7 +5582,7 @@ function setBuyFromUI(id,v){
  updateWlNav();
  renderWatchlist();
  if(v){
-  const t=showToast('<span class="toastMsg"><b style="color:#fbbf24">To Buy</b> \u00b7 '+esc(it.title)+' <span class="toastSub">moved from Up Next to Watchlist \u203a To Buy</span></span>'
+  const t=showToast('<span class="toastMsg"><b style="color:#fbbf24">To Buy</b> \u00b7 '+esc(it.title)+' <span class="toastSub">'+(wlDone(id)?'added to':'moved from Up Next to')+' Watchlist \u203a To Buy</span></span>'
    +'<span class="toastActions"><button type="button" class="presetBtn" data-toast="unbuy">Undo</button></span>'
    +'<button type="button" class="toastClose" data-toast="close" aria-label="Dismiss">\u2715</button>',5000);
   t.dataset.id=id;
