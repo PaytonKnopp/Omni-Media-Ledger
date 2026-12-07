@@ -130,12 +130,15 @@ from those rows rather than treating it as new.
 { watched: false, added: <ms>, buy: true }                      To Buy (see below)
 ```
 
-`buy` is the Watchlist tab's own second shelf: the cart in the corner of an Up Next card flags the entry,
-which moves it out of Up Next (the nav count, Est. Backlog and Surprise Me's Up Next pool all use
-`wlQueued()`, which excludes it) into the **To Buy** filter until it is moved back. It exists only on
-saved, unfinished entries — completing a title clears it — and is written only by `wlSetBuy()`. It is a
-flag on the same entry rather than a separate store, so it syncs and merges title by title like the rest
-and never reaches the profile, the scoring pass or any card outside the Watchlist tab.
+`buy` is the Watchlist tab's own second shelf, independent of Completed: the cart in the corner of any
+card flags the entry, which moves an unfinished title out of Up Next (the nav count, Est. Backlog and
+Surprise Me's Up Next pool all use `wlQueued()`, which excludes it) into the **To Buy** filter until it
+is taken off. Finishing a title does *not* clear it — you can watch something and still want to own it —
+so an entry can be Completed and To Buy at once (`{ watched: true, doneAt, buy: true }`). Undoing a
+log-only completion that is on To Buy keeps the entry (as a plain To Buy one) rather than deleting it.
+It is written only by `wlSetBuy()`, is a flag on the same entry rather than a separate store (so it
+syncs and merges title by title like the rest), and never reaches the profile, the scoring pass or any
+card outside the Watchlist tab.
 
 `logOnly` is what makes undo behave: undoing a completion that was never queued deletes the entry,
 while undoing one that was queued puts it back in Up Next. `doneAt` is editable from the Watchlist

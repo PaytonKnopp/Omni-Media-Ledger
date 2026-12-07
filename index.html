@@ -741,7 +741,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .wlItemDone{border-color:rgba(56,189,248,.28)!important}
 /* To Buy: the cart in a watchlist card's corner, amber once the title is on the list. Watchlist tab only. */
 .wlItem{position:relative}
-.wlItem:not(.wlItemDone) .wlBody{padding-right:34px}
+.wlBody{padding-right:34px}
 .wlBuyBtn{position:absolute;top:8px;right:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid transparent;color:#64748b;background:transparent;transition:color .15s,background .15s,border-color .15s,transform .15s}
 .wlBuyBtn:hover{color:#fbbf24;background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3)}
 .wlBuyBtn:active{transform:scale(.92)}
@@ -751,7 +751,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .wlItemBuy{border-color:rgba(251,191,36,.3)!important}
 .wlBuyChip{color:#fbbf24;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
 .wlUnbuy{color:#fbbf24!important;border-color:rgba(251,191,36,.4)!important}
-@media (max-width:640px){.wlBuyBtn{width:36px;height:36px;top:6px;right:6px}.wlItem:not(.wlItemDone) .wlBody{padding-right:38px}}
+@media (max-width:640px){.wlBuyBtn{width:36px;height:36px;top:6px;right:6px}.wlBody{padding-right:38px}}
 .doneSeg{white-space:nowrap}
 /* The card's headline ring is the personal match, labelled under it ("Match", or "Score" before
    the app knows anything personal); the critics' score is a quiet chip in the expanded card's
@@ -1047,7 +1047,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
     <div class="tipCat" data-tabs="watchlist">
       <div class="tipCatHead">♡ Watchlist</div>
       <div class="tipCatBody">
-        <div class="tipItem">♡ <strong class="text-slate-100">Tap the ♡ on any card</strong> to save it to Up Next. When you finish it, tap "✓ Mark watched" here (or ✓ Watched / Read / Played on any card) and it moves to Completed with the date — which you can change, for things you're logging from before. Filter by Up Next / To Buy / Completed or medium, and sort by date added, date completed, title or match. Want to buy something before you watch it? Tap the cart in its corner to move it to To Buy — and tap it again to send it back.</div>
+        <div class="tipItem">♡ <strong class="text-slate-100">Tap the ♡ on any card</strong> to save it to Up Next. When you finish it, tap "✓ Mark watched" here (or ✓ Watched / Read / Played on any card) and it moves to Completed with the date — which you can change, for things you're logging from before. Filter by Up Next / To Buy / Completed or medium, and sort by date added, date completed, title or match. Want to buy something before you watch it? Tap the cart in its corner to move it to To Buy — and tap it again to send it back. A title can be both Completed and To Buy, so watching something never takes it off your buy list.</div>
         <div class="tipItem">✓ <strong class="text-slate-100">Completed is your history</strong>: the stats count what you've finished this year, the nav badge counts only what's still Up Next, and 🎲 Surprise Me can spin from just your Up Next list.</div>
       </div>
     </div>

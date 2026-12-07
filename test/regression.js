@@ -3854,13 +3854,45 @@ async function runToBuyFlow(browser, file) {
   const back = await readWL(page, ids[0]);
   check('moving it back clears the flag and returns it to Up Next', !!back && !('buy' in back) && back.watched === false);
 
-  // Completing a To Buy title clears the flag; a completed card has no cart.
-  await page.click('#wlGrid .wlItem[data-id="' + ids[1] + '"] .wlBuyBtn').catch(() => {});
-  await page.evaluate((i) => { window.wlSetBuy(i, true); window.wlSetDone(i, true); }, ids[1]);
+  // To Buy is independent of Completed: finishing a title leaves it on the buy list, and a completed
+  // card still carries the cart so it can be added or taken off.
+  await page.evaluate((i) => { window.wlSetBuy(i, true); }, ids[1]);
+  await page.click('#wlFilter button[data-wf="buy"]');
+  await readWhen(page, (i) => !!document.querySelector('#wlGrid .wlItem[data-id="' + i + '"] .wlDone'), ids[1], 5000);
+  await page.click('#wlGrid .wlItem[data-id="' + ids[1] + '"] .wlDone');
+  await settle(page);
   const done = await readWL(page, ids[1]);
-  check('completing a title takes it off To Buy', !!done && done.watched === true && !('buy' in done));
-  check('To Buy never applies to a title that is not saved or is finished',
-    await page.evaluate((i) => window.wlSetBuy(i, true) === false && window.wlSetBuy('no-such-title', true) === false, ids[1]));
+  check('marking a To Buy title watched keeps it on To Buy', !!done && done.watched === true && done.buy === true);
+  check('it still shows in To Buy, as completed, with its cart on',
+    await page.evaluate((i) => {
+      const row = document.querySelector('#wlGrid .wlItem[data-id="' + i + '"]');
+      return !!row && row.classList.contains('wlItemDone') && !!row.querySelector('.wlBuyBtn.on') && !!row.querySelector('.wlDoneDate');
+    }, ids[1]));
+  check('and it counts under Completed and To Buy, not Up Next', await page.evaluate((i) => !window.wlQueued(i) && window.wlDone(i), ids[1]));
+  await page.click('#wlFilter button[data-wf="done"]');
+  check('the Completed filter lists it with the cart still on',
+    await readWhen(page, (i) => !!document.querySelector('#wlGrid .wlItem[data-id="' + i + '"] .wlBuyBtn.on'), ids[1], 5000));
+  await page.click('#wlGrid .wlItem[data-id="' + ids[1] + '"] .wlDone');
+  await settle(page);
+  const undone = await readWL(page, ids[1]);
+  check('undoing the completion leaves it on To Buy, not Up Next', !!undone && undone.watched === false && undone.buy === true && !('doneAt' in undone));
+  await page.evaluate((i) => { window.wlSetBuy(i, false); }, ids[1]);
+  await page.evaluate((i) => { window.wlSetDone(i, true); }, ids[1]);
+  await page.click('#wlFilter button[data-wf="done"]');
+  await readWhen(page, (i) => !!document.querySelector('#wlGrid .wlItem[data-id="' + i + '"] .wlBuyBtn'), ids[1], 5000);
+  await page.click('#wlGrid .wlItem[data-id="' + ids[1] + '"] .wlBuyBtn');
+  await settle(page);
+  check('a completed title can be put on To Buy from its own card', (await readWL(page, ids[1])).buy === true);
+  await page.click('#wlGrid .wlItem[data-id="' + ids[1] + '"] .wlUnbuy');
+  await settle(page);
+  check('and taken off again, staying completed', (await readWL(page, ids[1])).watched === true && !('buy' in (await readWL(page, ids[1]))));
+
+  // A title logged straight from a card (log-only) that is on To Buy survives undoing the completion.
+  const logId = await page.evaluate(() => { const x = window.ALL.find(y => !JSON.parse(localStorage.getItem('omniLedgerWatchlist'))[y.id] && y.id !== undefined && !y.owned); window.wlSetDone(x.id, true); window.wlSetBuy(x.id, true); window.wlSetDone(x.id, false); return x.id; });
+  const kept = await readWL(page, logId);
+  check('undoing a log-only completion keeps a To Buy title', !!kept && kept.buy === true && kept.watched === false && !('logOnly' in kept));
+  check('To Buy never applies to a title that is not on the watchlist',
+    await page.evaluate(() => window.wlSetBuy('no-such-title', true) === false));
   check('no uncaught page errors', pageErrors.length === 0);
   await page.close();
 }
