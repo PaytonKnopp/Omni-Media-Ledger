@@ -2407,3 +2407,10 @@ ratings, boosts, Cosmic Horror picks and the watchlist did not change. The expor
 (now `m2035`), `m160` and `b168`; `m160` and `b168` were left out with `--drop-unknown`, and `t144` was
 mapped to `m2035` (keeping its "Owned" format) before running the script so Peaky Blinders: The Immortal
 Man stays in the sample.
+
+**2026-12-07.** Refreshed `data/pk-sample.js` from the latest profile export with
+`scripts/update-pk-sample.js`. One content change: Jeff VanderMeer's book-creator boost went from 5 to 1.
+Tiers, owned titles, ratings, Cosmic Horror picks and the watchlist kept the same members; the Gold, Bronze
+and owned lists were reordered to match the export. The export still carried `t144`, which was mapped to
+`m2035` (keeping its "Owned" format) before running the script so Peaky Blinders: The Immortal Man stays in
+the sample.
