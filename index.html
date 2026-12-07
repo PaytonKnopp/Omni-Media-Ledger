@@ -739,6 +739,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #appToast .toastClose{position:absolute;top:6px;right:8px;color:var(--text-dim);font-size:13px;line-height:1;padding:6px}
 @media (prefers-reduced-motion:reduce){#appToast{transition:opacity .15s}}
 .wlItemDone{border-color:rgba(56,189,248,.28)!important}
+/* To Buy: the cart in a watchlist card's corner, amber once the title is on the list. Watchlist tab only. */
+.wlItem{position:relative}
+.wlItem:not(.wlItemDone) .wlBody{padding-right:34px}
+.wlBuyBtn{position:absolute;top:8px;right:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid transparent;color:#64748b;background:transparent;transition:color .15s,background .15s,border-color .15s,transform .15s}
+.wlBuyBtn:hover{color:#fbbf24;background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3)}
+.wlBuyBtn:active{transform:scale(.92)}
+.wlBuyBtn.on{color:#fbbf24;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.4)}
+.wlBuyBtn.on svg{fill:rgba(251,191,36,.25)}
+.wlBuyBtn:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}
+.wlItemBuy{border-color:rgba(251,191,36,.3)!important}
+.wlBuyChip{color:#fbbf24;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
+.wlUnbuy{color:#fbbf24!important;border-color:rgba(251,191,36,.4)!important}
+@media (max-width:640px){.wlBuyBtn{width:36px;height:36px;top:6px;right:6px}.wlItem:not(.wlItemDone) .wlBody{padding-right:38px}}
 .doneSeg{white-space:nowrap}
 /* The card's headline ring is the personal match, labelled under it ("Match", or "Score" before
    the app knows anything personal); the critics' score is a quiet chip in the expanded card's
@@ -1034,7 +1047,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
     <div class="tipCat" data-tabs="watchlist">
       <div class="tipCatHead">♡ Watchlist</div>
       <div class="tipCatBody">
-        <div class="tipItem">♡ <strong class="text-slate-100">Tap the ♡ on any card</strong> to save it to Up Next. When you finish it, tap "✓ Mark watched" here (or ✓ Watched / Read / Played on any card) and it moves to Completed with the date — which you can change, for things you're logging from before. Filter by Up Next / Completed or medium, and sort by date added, date completed, title or match.</div>
+        <div class="tipItem">♡ <strong class="text-slate-100">Tap the ♡ on any card</strong> to save it to Up Next. When you finish it, tap "✓ Mark watched" here (or ✓ Watched / Read / Played on any card) and it moves to Completed with the date — which you can change, for things you're logging from before. Filter by Up Next / To Buy / Completed or medium, and sort by date added, date completed, title or match. Want to buy something before you watch it? Tap the cart in its corner to move it to To Buy — and tap it again to send it back.</div>
         <div class="tipItem">✓ <strong class="text-slate-100">Completed is your history</strong>: the stats count what you've finished this year, the nav badge counts only what's still Up Next, and 🎲 Surprise Me can spin from just your Up Next list.</div>
       </div>
     </div>
@@ -1691,7 +1704,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
     <div class="lg:col-span-2">
       <div id="wlFilterRow" class="flex items-center gap-2 mb-3 flex-wrap">
         <span id="wlFilterGroup" class="flex items-center gap-2 flex-wrap"><span class="lbl">Show</span>
-        <div class="seg" id="wlFilter" style="flex:0 0 auto"><button type="button" data-wf="all" data-label="All">All</button><button type="button" data-wf="todo" data-label="Up Next" title="Not yet watched, read, or played" class="on">Up Next</button><button type="button" data-wf="done" data-label="Completed" title="Watched, read, or played">Completed</button></div></span>
+        <div class="seg" id="wlFilter" style="flex:0 0 auto"><button type="button" data-wf="all" data-label="All">All</button><button type="button" data-wf="todo" data-label="Up Next" title="Not yet watched, read, or played" class="on">Up Next</button><button type="button" data-wf="buy" data-label="To Buy" title="Saved titles you want to buy, kept apart from Up Next">To Buy</button><button type="button" data-wf="done" data-label="Completed" title="Watched, read, or played">Completed</button></div></span>
         <span id="wlTypeGroup"><div class="seg" id="wlTypeSeg" style="flex:0 0 auto"><button type="button" data-wt="all" data-label="All types" class="on">All types</button><button type="button" data-wt="movie" data-label="Movies">Movies</button><button type="button" data-wt="tv" data-label="TV">TV</button><button type="button" data-wt="game" data-label="Games">Games</button><button type="button" data-wt="book" data-label="Books">Books</button></div></span>
         <span id="wlSortGroup"><select id="wlSortSel" class="inp" style="width:auto"><option value="added">Sort: Recently added</option><option value="done">Sort: Recently completed</option><option value="match">Sort: Best Match</option><option value="rating">Sort: Highest rated</option><option value="year">Sort: Newest release</option><option value="title">Sort: Title A–Z</option></select></span>
       </div>
