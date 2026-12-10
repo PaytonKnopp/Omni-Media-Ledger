@@ -377,6 +377,22 @@ node scripts/build-true-stories.js
 
 `npm run test-fast` fails while `data/true-stories.js` is stale, e.g. after a new Biopic or Memoir.
 
+**Original languages.** The genre filter's English chip and a card's language chip read
+`data/languages.js`, which `scripts/build-languages.js` generates from two evidence packs (its header
+says exactly what counts). Film and TV take TMDB's `original_language` by IMDb id, corrected only
+when TMDB's own `spoken_languages` and Wikidata's P364 agree against it; books take Wikidata's
+statements on the work item (never an edition's); games carry none. After a batch:
+
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/fetch-language.js --medium film-tv --out evidence/language-film-tv-<date>.json
+NODE_USE_ENV_PROXY=1 node scripts/fetch-language.js --medium book --out evidence/language-book-<date>.json
+node scripts/build-languages.js --report
+```
+
+`--report` lists every TMDB correction, every book whose work and author disagree about English,
+and every work left without a language; settle the wrong ones in its `DISPUTED`, with the reason.
+`npm run test-fast` fails while `data/languages.js` is stale.
+
 **On size.** Three ceilings bind at different points: the scoring hot path is O(n) and fine past
 50,000; the practical limit is boot cost, since every `data/*.js` parses on every page load, and
 ~10,000 records is where a no-build-step app starts to need chunked loading; and recommendation

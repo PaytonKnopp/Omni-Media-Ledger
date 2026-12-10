@@ -293,7 +293,7 @@ const IDX_KEYS=['snd','ref','ch','emo','awe','cozy','perf','icon','scary','real'
 let _searchIx=null;
 const _searchIdMaps=new WeakMap();
 function searchFieldsOf(x){
- return {title:x.title,creator:x.creator,other:[x.org,(x.plats||[]).join(' '),(x.genres||[]).join(' '),(x.fam||[]).join(' '),x.vibe,x.rating||'',String(x.year),(x.tags||[]).join(' ')]};
+ return {title:x.title,creator:x.creator,other:[x.org,(x.plats||[]).join(' '),(x.genres||[]).join(' '),(x.fam||[]).join(' '),x.vibe,x.rating||'',String(x.year),(x.tags||[]).join(' '),x.lang&&x.lang!=='en'?languageName(x.lang):'']};
 }
 // Work id -> relevance bucket (lower is better) for everything matching `q`; null for no search.
 function worksMatching(q){
@@ -841,6 +841,9 @@ function cardTagsHTML(it){
  if(it.vibe){const vb=!!(PERSONAL_PROFILE.vibeBoost||{})[it.vibe];add(it.vibe,'<span class="chip" title="'+(vb?'A vibe your taste profile currently weights up':'Vibe / mood')+'" style="'+(vb?'color:#fbbf24;border-color:#fbbf2455':'color:#c4b5fd;border-color:#c4b5fd44')+'">'+(vb?'★ ':'')+esc(it.vibe)+'</span>');}
  (it.fam||[]).forEach(f=>add(f,'<span class="chip" title="Genre family">'+esc(f)+'</span>'));
  if(it.trueStory)add(TRUE_STORY_CHIP,'<span class="chip" title="True story -- '+esc(it.trueStory)+'">'+TRUE_STORY_CHIP+'</span>');
+ // The original language, only where it is not English: on an English-language ledger that is the
+ // fact worth a chip, and twenty-odd languages each read plainly without a legend.
+ if(it.lang&&it.lang!=='en')add('lang:'+it.lang,'<span class="chip langChip" title="Original language -- first made in '+esc(languageName(it.lang))+'">'+esc(languageName(it.lang))+'</span>');
  if(it.format)add(it.format,'<span class="chip">'+esc(it.format)+'</span>');
  // The finer tags (data/fine-tags.js); one this person's evidence has taught the engine to weight
  // up is starred like a boosted genre.
@@ -2288,15 +2291,32 @@ const GENRE_COUNTS={};GENRE_FAMILIES.forEach(f=>{GENRE_COUNTS[f[0]]=ALL.filter(x
 const TRUE_STORY_CHIP='True Story';
 ALL.forEach(x=>{x.trueStory=(typeof TRUE_STORY!=='undefined'&&TRUE_STORY[x.id])||null;});
 const TRUE_STORY_COUNT=ALL.filter(x=>x.trueStory).length;
-function genreFacetHas(it,g){return g===TRUE_STORY_CHIP?!!it.trueStory:it.fam.includes(g);}
-// The genre facet on its own: the families picked (any of them), True Story if picked, and none of
-// the excluded. `part` limits it to the families ('fam') or to True Story ('ts') so each kind of
-// chip can count against the other kind's selection.
-function genreFacetPasses(it,part){
- const fams=state.genres.filter(g=>g!==TRUE_STORY_CHIP);
- if(part!=='ts'&&fams.length&&!fams.some(g=>it.fam.includes(g)))return false;
- if(part!=='fam'&&state.genres.includes(TRUE_STORY_CHIP)&&!it.trueStory)return false;
- return !state.genresExclude.some(g=>(g===TRUE_STORY_CHIP?part!=='fam':part!=='ts')&&genreFacetHas(it,g));
+/* English sits in the genre row too, and like True Story it is not a genre: it is the language a
+   work was first made in, from data/languages.js (scripts/build-languages.js says on whose word).
+   Its chip runs the same three clicks as every genre chip, which here read as English originals ->
+   everything first made in another language -> off. Games carry no language, since no source
+   states the one a game was written in, and nor does a work its sources could not settle; while
+   the chip is on, in either direction, those works drop out rather than land on the wrong side of
+   it. Like True Story it narrows on top of the families picked: English plus Horror and Western is
+   English-language horror or westerns. */
+const ENGLISH_CHIP='English';
+ALL.forEach(x=>{x.lang=(typeof ORIGINAL_LANGUAGE!=='undefined'&&ORIGINAL_LANGUAGE[x.id])||null;});
+const ENGLISH_COUNT=ALL.filter(x=>x.lang==='en').length;
+function languageName(code){return (typeof LANGUAGE_NAMES!=='undefined'&&LANGUAGE_NAMES[code])||code;}
+// Which part of the genre facet a chip belongs to: the families, True Story, or the language.
+function genreChipFacet(g){return g===TRUE_STORY_CHIP?'ts':g===ENGLISH_CHIP?'lang':'fam';}
+function genreFacetHas(it,g){const f=genreChipFacet(g);return f==='ts'?!!it.trueStory:f==='lang'?it.lang==='en':it.fam.includes(g);}
+function languageChipOn(){return state.genres.includes(ENGLISH_CHIP)||state.genresExclude.includes(ENGLISH_CHIP);}
+// The genre facet on its own: the families picked (any of them), True Story if picked, English if
+// picked, and none of the excluded. `skip` leaves out one part -- the families ('fam'), True Story
+// ('ts') or the language ('lang') -- so each kind of chip can count against the others' selection.
+function genreFacetPasses(it,skip){
+ const fams=state.genres.filter(g=>genreChipFacet(g)==='fam');
+ if(skip!=='fam'&&fams.length&&!fams.some(g=>it.fam.includes(g)))return false;
+ if(skip!=='ts'&&state.genres.includes(TRUE_STORY_CHIP)&&!it.trueStory)return false;
+ if(skip!=='lang'&&languageChipOn()&&!it.lang)return false;
+ if(skip!=='lang'&&state.genres.includes(ENGLISH_CHIP)&&it.lang!=='en')return false;
+ return !state.genresExclude.some(g=>genreChipFacet(g)!==skip&&genreFacetHas(it,g));
 }
 
 /* ===================== DEEP INDEX BATTERY ===================== */
@@ -5629,17 +5649,19 @@ function buildGenreChips(){
  // given every OTHER active filter (search, type, sliders, ratings, tiers, owned...), not a static
  // count over the whole corpus. GENRE_COUNTS still decides which genres exist in the corpus at all
  // (so a genre with zero works ever isn't offered); the number displayed comes from the live pool.
- // True Story sits in the row alphabetically like any family. Its count respects the families
- // picked, and each family's count respects it, because the two combine with AND.
+ // True Story and English sit in the row alphabetically like any family. Each one's count respects
+ // the other parts' picks, and theirs respect it, because the parts combine with AND.
  const pool=state.view==='controller'?filteredSkipping(new Set(['genre'])):null;
  const names=GENRE_FAMILIES_AZ.map(f=>f[0]).filter(name=>GENRE_COUNTS[name]);
  if(TRUE_STORY_COUNT)names.push(TRUE_STORY_CHIP);
+ if(ENGLISH_COUNT)names.push(ENGLISH_CHIP);
  names.sort((a,b)=>a.localeCompare(b));
- $('#genreChips').innerHTML=names.map(name=>{const ts=name===TRUE_STORY_CHIP;
-  const n=!pool?(ts?TRUE_STORY_COUNT:GENRE_COUNTS[name]):ts?pool.filter(x=>x.trueStory&&genreFacetPasses(x,'fam')).length:pool.filter(x=>x.fam.includes(name)&&genreFacetPasses(x,'ts')).length;
+ $('#genreChips').innerHTML=names.map(name=>{const facet=genreChipFacet(name),ts=facet==='ts',lang=facet==='lang';
+  const n=!pool?(ts?TRUE_STORY_COUNT:lang?ENGLISH_COUNT:GENRE_COUNTS[name]):pool.filter(x=>genreFacetHas(x,name)&&genreFacetPasses(x,facet)).length;
   const on=state.genres.includes(name),off=state.genresExclude.includes(name);
   const style=on?'color:#0B0F19;background:#a5b4fc;border-color:#a5b4fc;font-weight:700':off?'color:#fca5a5;background:#7f1d1d33;border-color:#f8717166;text-decoration:line-through;font-weight:700':(n===0?'opacity:.45':'');
-  const title=on?'Included -- click to exclude instead':off?'Excluded -- click to clear':(n===0?'No works match your current filters with this genre':ts?'Based on real events or people. Click to include (combines with the genres you pick), click again to exclude':'Click to include, click again to exclude');
+  const title=lang?(on?'English originals only -- click for everything first made in another language instead':off?'Not English: works first made in another language -- click to clear':n===0?'No English-language works match your current filters':'Original language. Click for works first made in English, click again for everything first made in another language. Films, series and books -- games carry no language, so they drop out while this is on')
+   :on?'Included -- click to exclude instead':off?'Excluded -- click to clear':(n===0?'No works match your current filters with this genre':ts?'Based on real events or people. Click to include (combines with the genres you pick), click again to exclude':'Click to include, click again to exclude');
   return '<button type="button" class="chip genreChip" data-g="'+esc(name)+'" title="'+title+'" style="cursor:pointer;'+style+'">'+(off?'✕ ':'')+esc(name)+' <span style="opacity:.6">'+n+'</span></button>';}).join('');
 }
 const TIER_CHIP_DEFS=[['gold','🥇 Gold','#fbbf24'],['silver','🥈 Silver','#cbd5e1'],['bronze','🥉 Bronze','#cd7f32']];
