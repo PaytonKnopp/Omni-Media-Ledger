@@ -3,6 +3,12 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.57.0',date:'2026-12-10',summary:'Filter by original language: a new English chip in the genre row shows English-language works, or everything first made in another language.',notes:[
+  'Click English once for works first made in English. Click again for everything first made in another language, from Japanese anime and Korean thrillers to Russian novels. Click a third time to turn it off. It works like every other genre chip: it combines with the genres you pick, shows in the active filters, clears with Reset Filters or clear genres, and a link keeps it.',
+  'It covers every film, series and book. Games ship in many languages at once and no source says which one a game was written in, so games leave the list while English is on, in either direction.',
+  'A film, series or book first made in another language shows that language as a chip on its card, and you can search for it: type Korean or French.',
+  'Films and series take their language from TMDB, checked against Wikidata; books take theirs from Wikidata. Where the two film sources agreed that TMDB was wrong (The Fifth Element is in English, Jiro Dreams of Sushi in Japanese), the ledger follows them.'
+ ]},
  {v:'1.56.0',date:'2026-12-03',summary:'Creator Archives scores every creator on all of their works, not just their top three, and adds Critical and Audience scores to sort and filter by.',notes:[
   'A creator’s GOAT Match, Best Overall, Critical and Audience scores now come from every one of their works on the ledger, best first: their best work counts fully and each next one 85% as much as the one before. A deep, consistent body of work scores higher than three great works among many weaker ones, and every number is out of 100 on the same scale as the Global Controller.',
   'Each card shows all four scores in a row under its chips. The one you sort by is the big number, and the three works listed under it and the best one to collect next follow the same score. Hover any score to see how it was worked out, the plain average and the works at the top.',

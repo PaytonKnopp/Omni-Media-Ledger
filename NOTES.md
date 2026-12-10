@@ -2310,6 +2310,42 @@ Floors were tightened to the new results: PK top 2% 50% -> 55%, wider top 2% 75%
 tags reach every medium, a tag taste is learned and lifts an untried work, the card stars it, and the
 card cap holds. Its reason-line audit also understands the tags clause.
 
+## Phase 57 — Original language: the English chip
+
+**Why.** A filter for English-language works versus everything else, asked for as one more chip in
+the genre row with the same three clicks as the others. The corpus carried no language at all, so
+this is a data phase first.
+
+**The data.** `scripts/fetch-language.js` writes two packs, committed under
+`evidence/language-*-2026-12-10.json`:
+- *Film and TV* (3,171): TMDB's `original_language` and `spoken_languages`, resolved by IMDb id as
+  the True Story fetcher does, plus Wikidata's P364 on the item with the same IMDb id. TMDB's
+  `original_language` is sometimes the producing country's language (The Fifth Element: fr), so the
+  build corrects it only when two sources agree against it: TMDB's own spoken languages and
+  Wikidata (13 corrections, every one printed by `--report`). TMDB's spoken list alone is not
+  trusted: it gives Bridgerton only Czech.
+- *Books* (2,466): Wikidata, on the item the fact evidence already linked when its label or author
+  matches, otherwise found by a title search (limited to items with an author) and accepted only
+  when title and author both match. Two traps found on the way: evidence items that are a
+  translation (Isaacson's Einstein resolved to a Portuguese edition), now followed up to the work
+  through P629, and search pages without `wikibase:limit "once"`, which made the first run page
+  through thousands of hits and time out. A book with no item takes its author's writing language
+  (84 books, mostly recent genre fiction).
+- *Games*: none. Wikidata's P407 on a game lists every localisation and nothing states the original,
+  so games carry no language.
+
+`scripts/build-languages.js` ranks the statements (P364, P407, author's P6886, author's P1412) and
+writes `data/languages.js`: 5,637 works, 4,816 English and 821 in 34 other languages. Its `DISPUTED`
+settles 48 works with the reason for each: translation items Wikidata never linked to their work
+(Pale Fire as Russian, Fifty Shades as French, Borges anthologies as English), anonymous classics,
+and works no source reached. `test-fast` fails while the file is stale.
+
+**The app.** `ENGLISH_CHIP` joins the genre row beside True Story, alphabetical. `genreFacetPasses`
+now takes the part to *skip* ('fam', 'ts' or 'lang') so each kind of chip counts against the others'
+picks. While English is on in either direction, works with no language (games) drop out, so neither
+side shows a game it cannot vouch for. A non-English card carries a language chip, and the language
+name is searchable. Flow: `test/regression.js --only="original language"`.
+
 ## Ideas / next steps
 
 Roughly in order of value:

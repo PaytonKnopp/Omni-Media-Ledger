@@ -4212,6 +4212,130 @@ async function runFranchiseFilterFlow(browser, file) {
   if (pageErrors.length) pageErrors.forEach(e => console.log('     ' + e));
 }
 
+// The English chip (data/languages.js, scripts/build-languages.js): the original language, in the
+// genre row with the same three clicks as every genre chip -- English originals, then everything
+// first made in another language, then off. It narrows on top of the families like True Story, and
+// games, which carry no language, are on neither side.
+async function runLanguageFilterFlow(browser, file) {
+  const { page, pageErrors } = await bootSample(browser, file);
+  const shown = () => readWhen(page, () => {
+    const t = document.getElementById('resultCount').textContent, m = t.match(/of\s+(\d+)/);
+    return { n: m ? +m[1] : +t, ids: Array.from(document.querySelectorAll('#grid .cardHead')).map(h => h.dataset.id) };
+  }, undefined, 5000);
+  const chip = () => page.evaluate(() => {
+    const c = document.querySelector('#genreChips .genreChip[data-g="English"]');
+    return c && { text: c.textContent, style: c.getAttribute('style'), title: c.title };
+  });
+  const expect = await page.evaluate(() => ({
+    en: ALL.filter(x => x.lang === 'en').length,
+    other: ALL.filter(x => x.lang && x.lang !== 'en').length,
+    gamesWithLang: ALL.filter(x => x.kind === 'game' && x.lang).length,
+    horrorEn: ALL.filter(x => x.lang === 'en' && x.fam.includes('Horror')).length,
+    trueEn: ALL.filter(x => x.lang === 'en' && x.trueStory).length,
+    horrorOther: ALL.filter(x => x.lang && x.lang !== 'en' && x.fam.includes('Horror')).length,
+    all: ALL.length,
+  }));
+  check('every film, series and book has an original language, and no game does (' + expect.en + ' English, ' + expect.other + ' other)',
+    expect.gamesWithLang === 0 && expect.en > 0 && expect.other > 0 &&
+    await page.evaluate(() => ALL.filter(x => x.kind !== 'game' && !x.lang).length) <= 5);
+  const baseline = (await shown()).n;
+
+  const order = await page.evaluate(() => Array.from(document.querySelectorAll('#genreChips .genreChip')).map(c => c.dataset.g));
+  const at = order.indexOf('English');
+  check('the English chip sits in the genre row in alphabetical order, between Drama and Epic',
+    at > 0 && order[at - 1] === 'Drama' && order[at + 1] === 'Epic / Historical');
+  const neutral = await chip();
+  check('neutral, it reads English and counts the English originals, and its tooltip says what the clicks do',
+    !!neutral && /^English\s+\d+$/.test(neutral.text.trim()) && +neutral.text.match(/\d+/)[0] === expect.en &&
+    /click again for everything first made in another language/.test(neutral.title));
+
+  // Click 1: English originals only.
+  await page.click('#genreChips .genreChip[data-g="English"]');
+  await settle(page);
+  const on = await shown();
+  check('first click: only English originals (' + on.n + ' = ' + expect.en + ')', on.n === expect.en &&
+    await page.evaluate(ids => ids.every(i => window.byId.get(i).lang === 'en'), on.ids));
+  const onChip = await chip();
+  check('first click: the chip shows included, the same indigo as a picked genre', /background:#a5b4fc/.test(onChip.style));
+  check('first click: an "English" active-filter chip and the URL both carry it',
+    await page.evaluate(() => !!document.querySelector('#activeBar .activeChip[data-clr="genre:English"]')) &&
+    !!await readWhen(page, () => /[?&]g=English(&|$)/.test(location.search), undefined, 3000));
+  // The families count against the language and the language against the families (all AND).
+  const famCounts = await page.evaluate(() => {
+    const n = g => +document.querySelector('#genreChips .genreChip[data-g="' + g + '"] span').textContent;
+    return { horror: n('Horror'), trueStory: n('True Story') };
+  });
+  check('with English on, the Horror and True Story chips count only English works',
+    famCounts.horror === expect.horrorEn && famCounts.trueStory === expect.trueEn);
+
+  // Click 2: everything first made in another language.
+  await page.click('#genreChips .genreChip[data-g="English"]');
+  await settle(page);
+  const off = await shown();
+  check('second click: everything first made in another language, no English work and no game (' + off.n + ' = ' + expect.other + ')',
+    off.n === expect.other && await page.evaluate(ids => ids.length > 0 && ids.every(i => {
+      const x = window.byId.get(i); return x.lang && x.lang !== 'en' && x.kind !== 'game';
+    }), off.ids));
+  const offChip = await chip();
+  check('second click: the chip shows excluded, struck through and marked ✕, like an excluded genre',
+    /line-through/.test(offChip.style) && offChip.text.trim().startsWith('✕ English'));
+  check('second click: the active-filter chip reads ✕ English',
+    await page.evaluate(() => { const c = document.querySelector('#activeBar .activeChip[data-clr="genreEx:English"]'); return !!c && /✕ English/.test(c.textContent); }));
+  await ensureFirstCardExpanded(page);
+  check('a non-English card names its language in a chip',
+    await page.evaluate(() => {
+      const card = document.querySelector('#grid .panel');
+      const x = window.byId.get(card.querySelector('.cardHead').dataset.id);
+      const c = card.querySelector('.langChip');
+      return !!c && c.textContent === LANGUAGE_NAMES[x.lang];
+    }));
+
+  // Combined with an included family: non-English horror.
+  await page.click('#genreChips .genreChip[data-g="Horror"]');
+  await settle(page);
+  const combo = await shown();
+  check('Horror + ✕ English: non-English horror only (' + combo.n + ' = ' + expect.horrorOther + ')',
+    combo.n === expect.horrorOther && await page.evaluate(ids => ids.every(i => {
+      const x = window.byId.get(i); return x.fam.includes('Horror') && x.lang && x.lang !== 'en';
+    }), combo.ids));
+  await page.click('#genreChips .genreChip[data-g="Horror"]');
+  await page.click('#genreChips .genreChip[data-g="Horror"]');
+  await settle(page);
+
+  // Click 3: back to neutral, like every genre chip.
+  await page.click('#genreChips .genreChip[data-g="English"]');
+  await settle(page);
+  check('third click: back to everything', (await shown()).n === baseline &&
+    await page.evaluate(() => !window.state.genres.includes('English') && !window.state.genresExclude.includes('English')));
+
+  // "clear genres" and Reset Filters both clear it.
+  await page.click('#genreChips .genreChip[data-g="English"]');
+  await settle(page);
+  await page.click('#genreClear');
+  await settle(page);
+  check('"clear genres" clears the English chip too', (await shown()).n === baseline && /^English\s+\d+$/.test((await chip()).text.trim()));
+  await page.click('#genreChips .genreChip[data-g="English"]');
+  await page.click('#genreChips .genreChip[data-g="English"]');
+  await settle(page);
+  await page.click('#resetBtn');
+  await settle(page);
+  check('Reset Filters clears the English chip too', (await shown()).n === baseline);
+
+  // A shared link opens with the language filter on.
+  await page.goto('file://' + path.join(ROOT, file) + '?gx=English');
+  await waitForBoot(page);
+  const linked = await shown();
+  check('a link with gx=English opens on everything first made in another language', linked.n === expect.other);
+
+  // The language is searchable: "korean" finds the Korean-language films.
+  const korean = await searchTitles(page, 'korean');
+  check('searching "korean" finds works first made in Korean', korean.includes('Parasite'));
+
+  check('no uncaught page errors during the English chip flow', pageErrors.length === 0);
+  if (pageErrors.length) pageErrors.forEach(e => console.log('     ' + e));
+  await page.close();
+}
+
 // Remembering filters: a refresh keeps them (the URL), a fresh open starts clean but offers the
 // last set back as one chip, and the Show count is remembered outright.
 async function runRestoreFiltersFlow(browser, file) {
@@ -5368,6 +5492,7 @@ async function runFlow(browser, name, fn) {
     await runFlow(browser, t + ' — completed (watched / read / played)', () => runCompletedFlow(browser, t));
     await runFlow(browser, t + ' — Watchlist To Buy shelf', () => runToBuyFlow(browser, t));
     await runFlow(browser, t + ' — franchise / standalone filter', () => runFranchiseFilterFlow(browser, t));
+    await runFlow(browser, t + ' — English / not English (original language chip)', () => runLanguageFilterFlow(browser, t));
     await runFlow(browser, t + ' — remembering filters (restore offer, Show count)', () => runRestoreFiltersFlow(browser, t));
     await runFlow(browser, t + ' — render performance (memoized lookups, lazy card panels)', () => runRenderPerfFlow(browser, t));
     await runFlow(browser, t + ' — offline (service worker, cloud sync while offline)', () => runOfflineFlow(browser, t));
