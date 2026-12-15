@@ -2450,3 +2450,12 @@ Tiers, owned titles, ratings, Cosmic Horror picks and the watchlist kept the sam
 and owned lists were reordered to match the export. The export still carried `t144`, which was mapped to
 `m2035` (keeping its "Owned" format) before running the script so Peaky Blinders: The Immortal Man stays in
 the sample.
+
+**2026-12-15.** Refreshed `data/pk-sample.js` from the latest profile export with
+`scripts/update-pk-sample.js`. Owned: added The Godfather (`m170`, 4K), The Godfather Part II (`m171`, 4K),
+E.T. the Extra-Terrestrial (`m233`, Blu-ray), Ratatouille (`m238`, Blu-ray) and Howl's Moving Castle
+(`m289`, Blu-ray). Boosts: a new book-creator boost of -4 for George R.R. Martin (matches all 13 of his
+corpus books). Tiers kept the same members (Gold and Bronze reordered to match the export); ratings,
+Cosmic Horror picks and the watchlist did not change. As before, `t144` was mapped to `m2035` (keeping its
+"Owned" format) so Peaky Blinders: The Immortal Man stays in the sample, and `m160` and `b168`, which are
+not corpus titles, were left out with `--drop-unknown`.
