@@ -98,8 +98,9 @@ check('"dune": an exact title "Dune" is the first result', dune[0].x.title === '
 const duneExact = dune.filter(h => h.b === 0).length;
 check('"dune": a title told apart only by a trailing year, "Dune (1984)", is an exact hit too',
   dune.some(h => h.x.title === 'Dune (1984)' && h.b === 0));
-check('"dune": Dune: Part Two and Dune Messiah come next, right after the exact titles, as titles starting with the query',
-  dune.slice(duneExact, duneExact + 2).map(h => h.x.title).filter(t => t === 'Dune: Part Two' || t === 'Dune Messiah').length === 2);
+const dunePrefix = ['Dune: Part Two', 'Dune: Part Three', 'Dune Messiah'];
+check('"dune": Dune: Part Two, Dune: Part Three and Dune Messiah come next, right after the exact titles, as titles starting with the query',
+  dune.slice(duneExact, duneExact + dunePrefix.length).map(h => h.x.title).filter(t => dunePrefix.includes(t)).length === dunePrefix.length);
 const scifi = run('sci-fi');
 check('"sci-fi" is the genre: every hit carries the phrase "sci fi" (no Céline Sciamma film with "Fire" in the title)',
   scifi.length > 100 && scifi.every(h => (' ' + hay(h.x)).indexOf(' sci fi') >= 0) && !titles(scifi).includes('Portrait of a Lady on Fire'));
