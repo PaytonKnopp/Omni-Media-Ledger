@@ -77,8 +77,20 @@ if(PROFILE_FROM_STORAGE){
   try{if(typeof window.__omniSyncAfterChange==='function')window.__omniSyncAfterChange(diffMediaStatus(beforeRemap,PERSONAL_PROFILE));}catch(e){console.warn('media_status sync for retired ids failed',e);}
  }
 }
-if(!PROFILE_FROM_STORAGE)PERSONAL_PROFILE.watchlist={c02:1,c78:2,c79:3,c80:4,c81:5,c82:6,c83:7};
-contenders.forEach(c=>{const wl=PERSONAL_PROFILE.watchlist||{};if(wl[c.id])c.watchRank=wl[c.id];});
+if(!PROFILE_FROM_STORAGE)PERSONAL_PROFILE.watchlist={c78:1,c79:2,c80:3,c81:4,c82:5,c83:6,c97:7};
+/* The contender watchlist (profile.watchlist: contender id -> the order it was added in) shown as
+   1..N over what is still upcoming. A title that has since been released and reconciled into the
+   corpus (migratedTo) keeps its saved entry but drops out of the numbering, so the list reads
+   #1, #2, #3 ... rather than starting at #2 the day the first one comes out. Re-run whenever the
+   profile changes (recomputeProfileDerived), since the ♡ on a contender card edits the list. */
+function applyContenderWatchRanks(){
+ const wl=PERSONAL_PROFILE.watchlist||{};
+ const live=contenders.filter(c=>wl[c.id]&&!c.migratedTo)
+  .sort((a,b)=>(Number(wl[a.id])||0)-(Number(wl[b.id])||0)||a.title.localeCompare(b.title));
+ contenders.forEach(c=>{delete c.watchRank;c.onWatchlist=!!wl[c.id];});
+ live.forEach((c,i)=>{c.watchRank=i+1;});
+}
+applyContenderWatchRanks();
 
 /* ===================== UNIFIED ADAPTER LAYER ===================== */
 if(!PROFILE_FROM_STORAGE)PERSONAL_PROFILE.ownedBooksExtra={'b01':'Paperback','b02':'Hardcover','b03':'Hardcover','b04':'Hardcover','b05':'Hardcover','b06':'Paperback','b07':'Paperback','b08':'Hardcover','b09':'Hardcover','b10':'Hardcover','b11':'Hardcover','b12':'Hardcover','b13':'Hardcover','b14':'Hardcover','b15':'Hardcover','b16':'Hardcover','b17':'Paperback','b18':'Hardcover','b19':'Hardcover','b20':'Hardcover','b21':'Hardcover','b22':'Hardcover','b23':'Hardcover','b24':'Hardcover','b25':'Hardcover','b26':'Hardcover','b27':'Hardcover','b28':'Hardcover','b29':'Paperback','b30':'Hardcover','b31':'Hardcover','b32':'Hardcover','b33':'Hardcover','b34':'Paperback','b35':'Hardcover','b36':'Hardcover','b37':'Hardcover','b38':'Hardcover','b39':'Hardcover','b40':'Hardcover','b41':'Hardcover','b42':'Hardcover','b43':'Hardcover','b44':'Hardcover','b45':'Paperback','b46':'Hardcover','b47':'Hardcover','b48':'Paperback','b49':'Hardcover','b50':'Paperback','b51':'Hardcover','b508':'Hardcover','b59':'Paperback','b60':'Paperback','b58':'Paperback','b71':'Paperback','b53':'Paperback','b96':'Hardcover','b100':'Hardcover','b88':'Hardcover','b56':'Paperback','b148':'Paperback','b74':'Paperback','b79':'Hardcover','b151':'Paperback','b152':'Paperback','b153':'Box Set','b154':'Box Set','b155':'Paperback','b156':'Paperback','b157':'Paperback','b158':'Hardcover','b159':'Paperback','b160':'Paperback','b168':'Hardcover','b161':'Hardcover','b162':'Hardcover','b163':'Hardcover','b164':'Hardcover','b165':'Hardcover','b166':'Hardcover','b167':'Hardcover','b169':'Hardcover','b170':'Hardcover','b171':'Hardcover'};
@@ -1537,7 +1549,10 @@ function renderContenders(){const MED={Film:'#a78bfa',TV:'#22d3ee',Game:'#fbbf24
  // refreshes; this keeps a stale entry from leading a list of what is coming next.
  var settled=function(c){return c.migratedTo||/^Released/.test(c.window||'')||isShelved(c)||isPastWindow(c)?1:0;};
  var bySort=(
-  contSort==='foryou'?function(a,b){return b._antScore-a._antScore;}
+  /* For You puts your own watchlist first, in its order, then everything else by score. The score
+     floor in anticipationScore() already lifts watchlist titles, but a strongly modelled title can
+     reach that floor too, and a stated preference should never be outranked by an inferred one. */
+  contSort==='foryou'?function(a,b){return ((a.watchRank||1e9)-(b.watchRank||1e9))||(b._antScore-a._antScore);}
   :contSort==='title'?function(a,b){return a.title.localeCompare(b.title);}
   :contSort==='window'?function(a,b){var da=parseWindowDate(a.window),db=parseWindowDate(b.window);if(!da&&!db)return a.title.localeCompare(b.title);if(!da)return 1;if(!db)return -1;return da-db;}
   :function(a,b){return b.goatProbability-a.goatProbability;});
@@ -1554,7 +1569,7 @@ function renderContenders(){const MED={Film:'#a78bfa',TV:'#22d3ee',Game:'#fbbf24
   return '<div class="panel p-4 flex gap-3.5 fade-in'+(isShelved(c)?' opacity-60':'')+'"><div class="shrink-0 flex flex-col items-center gap-2.5">'
   +'<div class="flex flex-col items-center gap-0.5">'+gaugeC(c._antScore,antCol)+'<span class="lbl" style="color:'+antCol+';font-weight:700">For You</span></div>'
   +'<div class="flex flex-col items-center gap-0.5 opacity-60">'+gauge(c.goatProbability)+'<span class="lbl">Editorial</span></div></div>'
-  +'<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="text-[14px] font-bold text-slate-50 leading-tight">'+esc(c.title)+'</span><span class="chip" style="color:'+col+';border-color:'+col+'44">'+(MEDICON[c.medium]||'')+' '+c.medium.toUpperCase()+'</span>'+(c.watchRank?'<span class="chip" style="color:#0B0F19;background:#fb7185;border-color:#fb7185;font-weight:800" title="On your personal watchlist">\u2665 WATCHLIST #'+c.watchRank+'</span>':'')+(c.migratedTo?'<button type="button" class="chip contMigratedBtn" data-q="'+esc(c.migratedTo)+'" style="color:#0B0F19;background:#4ade80;border-color:#4ade80;font-weight:800;cursor:pointer" title="Released and reconciled into the scored corpus with real review data \u2014 click to view it in the Global Controller">\u2713 IN LEDGER \u2014 VIEW SCORE</button>':'')+(isShelved(c)?'<span class="chip" style="color:#e2e8f0;background:#475569;border-color:#475569;font-weight:800" title="Cancelled or confirmed not moving forward -- kept in the ledger for the record rather than deleted.">\u2715 SHELVED</span>':isPastWindow(c)?'<span class="chip" style="color:#0B0F19;background:#fb923c;border-color:#fb923c;font-weight:800" title="This window has passed but the entry has not been checked or reconciled -- likely due for a status update (see NOTES.md refresh runbook).">\u26a0 WINDOW PASSED \u2014 CHECK STATUS</span>':(!c.migratedTo&&/^Released/.test(c.window||''))?'<span class="chip" style="color:#0B0F19;background:#86efac;border-color:#86efac;font-weight:800" title="Out now. It joins the scored library at the next refresh, once real review data exists for it.">\u2713 RELEASED</span>':'')+'</div>'
+  +'<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="text-[14px] font-bold text-slate-50 leading-tight">'+esc(c.title)+'</span><span class="chip" style="color:'+col+';border-color:'+col+'44">'+(MEDICON[c.medium]||'')+' '+c.medium.toUpperCase()+'</span>'+(c.migratedTo?'':'<button type="button" class="chip contWatchBtn" data-cid="'+esc(c.id)+'" aria-pressed="'+(c.watchRank?'true':'false')+'" style="cursor:pointer;'+(c.watchRank?'color:#0B0F19;background:#fb7185;border-color:#fb7185;font-weight:800':'color:#fda4af;border-color:#fb718555')+'" title="'+(c.watchRank?'On your personal watchlist \u2014 tap to remove it':'Add to your personal watchlist \u2014 it will lead your For You ranking')+'">'+(c.watchRank?'\u2665 WATCHLIST #'+c.watchRank:'\u2661 WATCHLIST')+'</button>')+(c.migratedTo?'<button type="button" class="chip contMigratedBtn" data-q="'+esc(c.migratedTo)+'" style="color:#0B0F19;background:#4ade80;border-color:#4ade80;font-weight:800;cursor:pointer" title="Released and reconciled into the scored corpus with real review data \u2014 click to view it in the Global Controller">\u2713 IN LEDGER \u2014 VIEW SCORE</button>':'')+(isShelved(c)?'<span class="chip" style="color:#e2e8f0;background:#475569;border-color:#475569;font-weight:800" title="Cancelled or confirmed not moving forward -- kept in the ledger for the record rather than deleted.">\u2715 SHELVED</span>':isPastWindow(c)?'<span class="chip" style="color:#0B0F19;background:#fb923c;border-color:#fb923c;font-weight:800" title="This window has passed but the entry has not been checked or reconciled -- likely due for a status update (see NOTES.md refresh runbook).">\u26a0 WINDOW PASSED \u2014 CHECK STATUS</span>':(!c.migratedTo&&/^Released/.test(c.window||''))?'<span class="chip" style="color:#0B0F19;background:#86efac;border-color:#86efac;font-weight:800" title="Out now. It joins the scored library at the next refresh, once real review data exists for it.">\u2713 RELEASED</span>':'')+'</div>'
   +'<div class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 mt-2 text-[11px]">'
   +'<span class="text-slate-500">Lead</span><span class="text-slate-200 min-w-0 truncate">'+esc(c.creativeLead)+'</span>'
   +'<span class="text-slate-500">Where</span><span class="text-slate-300 min-w-0 truncate">'+esc(c.platform)+'</span>'
@@ -2187,6 +2202,7 @@ goatProfile.recs.forEach(c=>{
    mutateProfile below. Nothing outside the profile is touched, so the corpus indices computed
    further down (Cosmic Horror, Soundtrack, ratings, genre families) stay valid across calls. */
 function recomputeProfileDerived(){
+ applyContenderWatchRanks();
  applyOwnershipFromProfile();
  recomputeTasteScores();
  rebuildGeneratedRecs();
@@ -5938,6 +5954,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('.contMedBtn');if
 document.addEventListener('click',e=>{const b=e.target.closest('.contSortBtn');if(b){contSort=b.dataset.sort;$$('.contSortBtn').forEach(function(x){x.classList.toggle('on',x===b);});renderContenders();scheduleURLSync();}});
 let contSearchT=null;
 on('#contSearch','input',e=>{clearTimeout(contSearchT);const v=e.target.value;contSearchT=setTimeout(()=>{contSearchQ=v;renderContenders();scheduleURLSync();},120);});
+/* ♡ on a contender card: adds it to the end of your watchlist, or takes it off. Saved through
+   mutateProfile like every other edit, so it syncs to the cloud account and merges per title. */
+function toggleContenderWatch(cid){
+ mutateProfile(p=>{
+  const wl=Object.assign({},p.watchlist||{});
+  if(wl[cid])delete wl[cid];
+  else wl[cid]=Object.keys(wl).reduce((m,k)=>Math.max(m,Number(wl[k])||0),0)+1;
+  p.watchlist=wl;
+ });
+ renderContenders();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.contWatchBtn');if(b)toggleContenderWatch(b.dataset.cid);});
 document.addEventListener('click',e=>{const b=e.target.closest('.contMigratedBtn');if(b){clearAllFilters();state.q=b.dataset.q;const qi=$('#q');if(qi)qi.value=b.dataset.q;switchView('controller');refresh();}});
 $('#integrity').textContent='Integrity check · '+movies.length+' films · '+tvShows.length+' series · '+videoGames.length+' games · '+books.length+' books · '+directorsPantheon.length+' directors · '+authorsPantheon.length+' authors · '+gamingAuteurs.length+' auteurs · '+contenders.length+' contenders';
 console.assert(movies.length>0&&tvShows.length>0&&videoGames.length>0&&books.length>0&&directorsPantheon.length>=1&&authorsPantheon.length>=1&&gamingAuteurs.length>=1&&contenders.length>=1,'Dataset integrity violation');
