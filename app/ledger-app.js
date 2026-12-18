@@ -78,19 +78,15 @@ if(PROFILE_FROM_STORAGE){
  }
 }
 if(!PROFILE_FROM_STORAGE)PERSONAL_PROFILE.watchlist={c78:1,c79:2,c80:3,c81:4,c82:5,c83:6,c97:7};
-/* The contender watchlist (profile.watchlist: contender id -> the order it was added in) shown as
-   1..N over what is still upcoming. A title that has since been released and reconciled into the
-   corpus (migratedTo) keeps its saved entry but drops out of the numbering, so the list reads
-   #1, #2, #3 ... rather than starting at #2 the day the first one comes out. Re-run whenever the
-   profile changes (recomputeProfileDerived), since the ♡ on a contender card edits the list. */
-function applyContenderWatchRanks(){
+/* The contender watchlist: profile.watchlist maps a contender id to the order it was added in. Each
+   contender is flagged onWatchlist for the view; a released one keeps its saved entry (it shows in
+   the Your Watchlist area's "Out now" line until the quarterly refresh clears it from the file).
+   Re-run on every profile change (recomputeProfileDerived), since the ♡ on a card edits the list. */
+function applyContenderWatchlist(){
  const wl=PERSONAL_PROFILE.watchlist||{};
- const live=contenders.filter(c=>wl[c.id]&&!c.migratedTo)
-  .sort((a,b)=>(Number(wl[a.id])||0)-(Number(wl[b.id])||0)||a.title.localeCompare(b.title));
- contenders.forEach(c=>{delete c.watchRank;c.onWatchlist=!!wl[c.id];});
- live.forEach((c,i)=>{c.watchRank=i+1;});
+ contenders.forEach(c=>{c.onWatchlist=!!wl[c.id];});
 }
-applyContenderWatchRanks();
+applyContenderWatchlist();
 
 /* ===================== UNIFIED ADAPTER LAYER ===================== */
 if(!PROFILE_FROM_STORAGE)PERSONAL_PROFILE.ownedBooksExtra={'b01':'Paperback','b02':'Hardcover','b03':'Hardcover','b04':'Hardcover','b05':'Hardcover','b06':'Paperback','b07':'Paperback','b08':'Hardcover','b09':'Hardcover','b10':'Hardcover','b11':'Hardcover','b12':'Hardcover','b13':'Hardcover','b14':'Hardcover','b15':'Hardcover','b16':'Hardcover','b17':'Paperback','b18':'Hardcover','b19':'Hardcover','b20':'Hardcover','b21':'Hardcover','b22':'Hardcover','b23':'Hardcover','b24':'Hardcover','b25':'Hardcover','b26':'Hardcover','b27':'Hardcover','b28':'Hardcover','b29':'Paperback','b30':'Hardcover','b31':'Hardcover','b32':'Hardcover','b33':'Hardcover','b34':'Paperback','b35':'Hardcover','b36':'Hardcover','b37':'Hardcover','b38':'Hardcover','b39':'Hardcover','b40':'Hardcover','b41':'Hardcover','b42':'Hardcover','b43':'Hardcover','b44':'Hardcover','b45':'Paperback','b46':'Hardcover','b47':'Hardcover','b48':'Paperback','b49':'Hardcover','b50':'Paperback','b51':'Hardcover','b508':'Hardcover','b59':'Paperback','b60':'Paperback','b58':'Paperback','b71':'Paperback','b53':'Paperback','b96':'Hardcover','b100':'Hardcover','b88':'Hardcover','b56':'Paperback','b148':'Paperback','b74':'Paperback','b79':'Hardcover','b151':'Paperback','b152':'Paperback','b153':'Box Set','b154':'Box Set','b155':'Paperback','b156':'Paperback','b157':'Paperback','b158':'Hardcover','b159':'Paperback','b160':'Paperback','b168':'Hardcover','b161':'Hardcover','b162':'Hardcover','b163':'Hardcover','b164':'Hardcover','b165':'Hardcover','b166':'Hardcover','b167':'Hardcover','b169':'Hardcover','b170':'Hardcover','b171':'Hardcover'};
@@ -1474,6 +1470,18 @@ function graphChips(){
  el.innerHTML=all.map(function(s){var lbl=s[0]==='creator'?s[1]:(byId.get(s[1])||{}).title||s[1];var isGold=s[0]==='work'&&(byId.get(s[1])||{}).goat;return '<button type="button" class="graphChip text-[10.5px] px-2 py-0.5 rounded-lg border transition-colors '+(isGold?'border-amber-500/50 text-amber-300 hover:border-amber-400':'border-slate-700 text-slate-300 hover:border-indigo-500 hover:text-indigo-300')+'" data-gtype="'+s[0]+'" data-gkey="'+esc(s[1])+'" title="'+(isGold?'Your Gold favorite':'')+'">'+esc(lbl)+'</button>';}).join('');
 }
 let contMedium='all';
+function contenderFranchiseKey(title){
+ var k=String(title||'').split(/:|\s[\u2014\u2013-]\s|\s\(|\sSeason\s|\sPart\s/)[0].trim();
+ return k.length>=4?k:'';
+}
+/* The library works in a contender's franchise, worked out once per contender (titles never
+   change at runtime). Its own released record, once it has one, is left out. */
+function contenderFranchise(c){
+ if(c._fam)return c._fam;
+ var k=contenderFranchiseKey(c.title);
+ c._fam=k?ALL.filter(function(x){return x.id!==c.migratedTo&&(x.title===k||x.title.indexOf(k+':')===0||x.title.indexOf(k+' ')===0);}):[];
+ return c._fam;
+}
 function anticipationScore(c){
  // Personal 'For You' anticipation: how much this upcoming release matches YOUR taste,
  // blended with the editorial GOAT probability. Driven by the creative lead's pull in your engine.
@@ -1504,19 +1512,33 @@ function anticipationScore(c){
  var topByLead=byLead.slice().sort(function(a,b){return b.gm-a.gm;}).slice(0,3);
  var avgGm=topByLead.length?Math.round(topByLead.reduce(function(s,x){return s+x.gm;},0)/topByLead.length):0;
  if(ownedByLead>=2)reasons.push('you own '+ownedByLead+' of their works');
+ /* The franchise counts too, not just the credited lead. The Hunt for Gollum is led by Andy Serkis,
+    who has no pull in anyone's engine, but someone who owns and Gold-tiers the Lord of the Rings
+    films is exactly who it is for. The franchise is the part of the title before its subtitle
+    ("The Lord of the Rings", "Dune"), or the whole title when there is none, which finds what it
+    adapts (the Elden Ring film finds the game, The Fisherman the novel). Matched on that whole
+    name, so "Alien" finds Alien: Romulus but not Aliens or Alien Nation. */
+ var fam=contenderFranchise(c);
+ if(fam.length){
+  var topFam=fam.slice().sort(function(a,b){return b.gm-a.gm;}).slice(0,3);
+  var famGm=Math.round(topFam.reduce(function(s,x){return s+x.gm;},0)/topFam.length);
+  var lovedWorks=fam.filter(function(x){return x.goat||x.silver||x.owned||(typeof x.myRating==='number'&&x.myRating>=8);});
+  var loved=lovedWorks.length;
+  if(loved){
+   pull=Math.max(pull,4+Math.min(6,loved*2));
+   var KIND_WORD={movie:'film',tv:'series',game:'game',book:'book'};
+   reasons.push(loved===1?'you own or love '+lovedWorks[0].title+' ('+(KIND_WORD[lovedWorks[0].kind]||lovedWorks[0].kind)+')'
+    :'you own or love '+loved+' '+contenderFranchiseKey(c.title).replace(/^The /,'')+' works');
+  }
+  avgGm=Math.max(avgGm,famGm);
+ }
  // blend: editorial probability (60%) + creator pull scaled (25%) + your avg match to their catalog (15%)
  var pullNorm=Math.min(100,50+pull*3.2);
  var score=Math.round(c.goatProbability*0.6+pullNorm*0.25+(avgGm||70)*0.15);
  score=Math.max(40,Math.min(99,score));
- // Your own watchlist is the strongest personal signal there is — it outranks any modelled score.
- // Once it's released and reconciled into the real corpus (migratedTo), it's no longer a
- // *contender* to be anticipated, so the override retires with it.
- if(c.watchRank&&!c.migratedTo){
-  var floor=Math.round(99-(c.watchRank-1)*1.5);
-  score=Math.max(score,floor);
-  reasons.unshift('#'+c.watchRank+' on your personal watchlist');
- }
- return {score:score,reasons:reasons.slice(0,3),pull:pull,watch:c.watchRank||0};
+ // The same creator can qualify by more than one route (pantheon and your own tiers); say it once.
+ reasons=reasons.filter(function(r,i){return reasons.indexOf(r)===i;});
+ return {score:score,reasons:reasons.slice(0,3),pull:pull};
 }
 var contSort='foryou';
 var contSearchQ='';
@@ -1529,6 +1551,37 @@ function parseWindowDate(window){
  var d=new Date(m[1]);
  return isNaN(d.getTime())?null:d;
 }
+/* A point in time for ordering windows: an exact date as it is, and anything vaguer at the END of
+   the period it names -- a month ("November 2027") at its last day, a part of a year ("Late 2026",
+   "Summer 2027") at the end of that part, a bare year at December 31 -- since that is the latest
+   it can be and still be on time. So a dated title always comes before an undated one in the same
+   period, and anything with no year at all ("TBA") comes last. Only for sorting: nothing is ever
+   flagged or counted down from anything vaguer than an exact date. */
+var CONT_MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+var CONT_PARTS={early:3,spring:5,mid:7,summer:8,late:11,fall:11,autumn:11,holiday:11,winter:11};
+function windowSortKey(window){
+ var d=parseWindowDate(window);if(d)return d.getTime();
+ var s=window||'';
+ var mm=s.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December),? (\d{4})\b/);
+ if(mm)return new Date(+mm[2],CONT_MONTHS.indexOf(mm[1].toLowerCase())+1,0).getTime();
+ var pm=s.match(/\b(Early|Spring|Mid|Summer|Late|Fall|Autumn|Holiday|Winter)\b[\s-]*(\d{4})\b/i);
+ if(pm)return new Date(+pm[2],CONT_PARTS[pm[1].toLowerCase()]+1,0).getTime();
+ var y=s.match(/\b(19|20)\d{2}\b/);
+ if(y)return new Date(+y[0],11,31).getTime();
+ return Infinity;
+}
+/* "In 12 days" / "In 11 months" -- only from an exact date still ahead. */
+function windowCountdown(window){
+ var d=parseWindowDate(window);if(!d)return '';
+ var now=new Date();var today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ var days=Math.round((d-today)/86400000);
+ if(days<0)return '';
+ if(days===0)return 'Out today';
+ if(days===1)return 'Tomorrow';
+ if(days<=60)return 'In '+days+' days';
+ var months=Math.round(days/30.44);
+ return months<24?'In '+months+' months':'In '+Math.round(days/365.25)+' years';
+}
 function isPastWindow(c){
  if(c.migratedTo||/^Released|^Cancelled/.test(c.window||''))return false;
  var d=parseWindowDate(c.window);
@@ -1539,46 +1592,109 @@ function isPastWindow(c){
 function isShelved(c){
  return !c.migratedTo&&/^Cancelled|not moving forward/i.test(c.window||'');
 }
-function renderContenders(){const MED={Film:'#a78bfa',TV:'#22d3ee',Game:'#fbbf24',Book:'#4ade80'};
+/* Out now: reconciled into the corpus (migratedTo), or marked Released and waiting for the next
+   Refresh Ledger run to bring it in with real review data. */
+function isOutNow(c){return !!c.migratedTo||/^Released/.test(c.window||'');}
+/* Who sees a contender. The shared list is everyone's. A personal entry -- the owner's own pick,
+   kept outside the shared 50 -- shows only on the owner's account and PK Sample accounts
+   (isPaytonSampleProfile), or on any profile that has it on its own watchlist. */
+function contenderVisible(c){return !c.personal||c.onWatchlist||isPaytonSampleProfile();}
+/* What the header's Contenders tile and the medium buttons count: what this profile can see that
+   hasn't come out yet. */
+function upcomingContenders(){return contenders.filter(function(c){return contenderVisible(c)&&!isOutNow(c);});}
+var CONT_MED_COLOR={Film:'#a78bfa',TV:'#22d3ee',Game:'#fbbf24',Book:'#4ade80'};
+var CONT_MED_ICON={Film:'🎬',TV:'📺',Game:'🎮',Book:'📖'};
+function contenderCard(c,mine){
+ var col=CONT_MED_COLOR[c.medium]||'#94a3b8';
+ var antCol=c._antScore>=88?'#fbbf24':c._antScore>=78?'#f0abfc':'#818cf8';
+ var reasonLine=(c._antReasons&&c._antReasons.length)?'<div class="text-[10.5px] mt-1.5" style="color:'+antCol+'">\u2605 For you: '+esc(c._antReasons.join(' \u00b7 '))+'</div>':'';
+ var countdown=windowCountdown(c.window);
+ var watchBtn=isOutNow(c)?'':'<button type="button" class="chip contWatchBtn" data-cid="'+esc(c.id)+'" aria-pressed="'+(c.onWatchlist?'true':'false')+'" style="cursor:pointer;'+(c.onWatchlist?'color:#0B0F19;background:#fb7185;border-color:#fb7185;font-weight:800':'color:#fda4af;border-color:#fb718555')+'" title="'+(c.onWatchlist?'On your watchlist \u2014 tap to take it off':'Add it to your watchlist, at the top of this page')+'">'+(c.onWatchlist?'\u2665 ON MY WATCHLIST':'\u2661 WATCHLIST')+'</button>';
+ var status=c.migratedTo?'<button type="button" class="chip contMigratedBtn" data-q="'+esc(c.migratedTo)+'" style="color:#0B0F19;background:#4ade80;border-color:#4ade80;font-weight:800;cursor:pointer" title="Released and reconciled into the scored corpus with real review data \u2014 click to view it in the Global Controller">\u2713 IN LEDGER \u2014 VIEW SCORE</button>'
+  :isShelved(c)?'<span class="chip" style="color:#e2e8f0;background:#475569;border-color:#475569;font-weight:800" title="Cancelled or confirmed not moving forward -- kept in the ledger for the record rather than deleted.">\u2715 SHELVED</span>'
+  :isPastWindow(c)?'<span class="chip" style="color:#0B0F19;background:#fb923c;border-color:#fb923c;font-weight:800" title="This window has passed but the entry has not been checked or reconciled -- likely due for a status update (see NOTES.md refresh runbook).">\u26a0 WINDOW PASSED \u2014 CHECK STATUS</span>'
+  :/^Released/.test(c.window||'')?'<span class="chip" style="color:#0B0F19;background:#86efac;border-color:#86efac;font-weight:800" title="Out now. It joins the scored library at the next refresh, once real review data exists for it.">\u2713 RELEASED</span>':'';
+ return '<div class="panel p-4 flex gap-3.5 fade-in contCard'+(isShelved(c)?' opacity-60':'')+'" data-cid="'+esc(c.id)+'"'+(mine?' style="border-color:#fb718544;background:linear-gradient(180deg,rgba(251,113,133,.06),var(--panel) 55%)"':'')+'><div class="shrink-0 flex flex-col items-center gap-2.5">'
+  +'<div class="flex flex-col items-center gap-0.5">'+gaugeC(c._antScore,antCol)+'<span class="lbl" style="color:'+antCol+';font-weight:700">For You</span></div>'
+  +'<div class="flex flex-col items-center gap-0.5 opacity-60">'+gauge(c.goatProbability)+'<span class="lbl">Editorial</span></div></div>'
+  +'<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="contTitle text-[14px] font-bold text-slate-50 leading-tight">'+esc(c.title)+'</span><span class="chip" style="color:'+col+';border-color:'+col+'44">'+(CONT_MED_ICON[c.medium]||'')+' '+c.medium.toUpperCase()+'</span>'+watchBtn+status+'</div>'
+  +'<div class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 mt-2 text-[11px]">'
+  +'<span class="text-slate-500">Lead</span><span class="text-slate-200 min-w-0 truncate" title="'+esc(c.creativeLead)+'">'+esc(c.creativeLead)+'</span>'
+  +'<span class="text-slate-500">Where</span><span class="text-slate-300 min-w-0 truncate" title="'+esc(c.platform)+'">'+esc(c.platform)+'</span>'
+  +'<span class="text-slate-500">Window</span><span class="text-indigo-300 font-semibold">'+esc(c.window)+(countdown?' <span class="contCountdown" style="color:#fda4af;font-weight:700;white-space:nowrap">\u00b7 '+esc(countdown)+'</span>':'')+'</span>'
+  +'</div>'
+  +reasonLine
+  +'<p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">'+esc(c.pedigree)+'</p>'
+  +(c.verified?'<div class="text-[9.5px] mt-1" style="color:#4ade8090" title="Release status and any review scores were checked against live sources on this date">◉ Spot-checked '+esc(c.verified)+'</div>':'<div class="text-[9.5px] mt-1" style="color:#f8717190" title="Still running on the original editorial estimate -- hasn’t been checked against live sources yet. See NOTES.md for the refresh runbook.">◯ Not yet spot-checked</div>')
+  +'</div></div>';
+}
+/* The Contenders Ledger, in two parts.
+   1. Your Watchlist: the titles on this profile's own watchlist that haven't come out yet, soonest
+      first, each with a countdown once it has an exact date. Shown only when there is something in
+      it -- the owner's account and PK Sample accounts start with the owner's picks; anyone else's
+      fills up as they tap ♡. A watchlist title that has come out leaves it for the "Out now" line
+      underneath, which links to it in the ledger, where it can be owned, tiered and rated like any
+      other work.
+   2. The shared list everyone sees, ranked for this person (For You by default), minus whatever is
+      already up in Your Watchlist, so nothing shows twice. */
+function renderContenders(){
  var cq=(contSearchQ||'').trim().toLowerCase();
- var pool=contenders.slice().filter(c=>contMedium==='all'||c.medium===contMedium)
-  .filter(c=>!cq||(c.title+' '+c.creativeLead+' '+c.platform).toLowerCase().indexOf(cq)>=0);
- pool.forEach(function(c){var a=anticipationScore(c);c._antScore=a.score;c._antReasons=a.reasons;});
+ var matches=function(c){return (contMedium==='all'||c.medium===contMedium)&&(!cq||(c.title+' '+c.creativeLead+' '+c.platform).toLowerCase().indexOf(cq)>=0);};
+ var visible=contenders.filter(contenderVisible);
+ visible.forEach(function(c){var a=anticipationScore(c);c._antScore=a.score;c._antReasons=a.reasons;});
+ var mineAll=visible.filter(function(c){return c.onWatchlist&&!isOutNow(c);});
+ var outNow=visible.filter(function(c){return c.onWatchlist&&isOutNow(c);});
+ var mine=mineAll.filter(matches);
+ // Settled (shelved, or past an exact date with no update yet) sinks; the rest soonest first, then
+ // the titles with no date at all by how much they suit you.
+ var settledMine=function(c){return isShelved(c)||isPastWindow(c)?1:0;};
+ mine.sort(function(a,b){return (settledMine(a)-settledMine(b))||(windowSortKey(a.window)-windowSortKey(b.window))||(b._antScore-a._antScore)||a.title.localeCompare(b.title);});
+ var pool=visible.filter(function(c){return !c.onWatchlist&&matches(c);});
  // Anything no longer upcoming -- released, shelved, or past an exact date with no status update
  // yet -- sinks below everything that still is, whatever the sort. Dates pass between the quarterly
  // refreshes; this keeps a stale entry from leading a list of what is coming next.
  var settled=function(c){return c.migratedTo||/^Released/.test(c.window||'')||isShelved(c)||isPastWindow(c)?1:0;};
  var bySort=(
-  /* For You puts your own watchlist first, in its order, then everything else by score. The score
-     floor in anticipationScore() already lifts watchlist titles, but a strongly modelled title can
-     reach that floor too, and a stated preference should never be outranked by an inferred one. */
-  contSort==='foryou'?function(a,b){return ((a.watchRank||1e9)-(b.watchRank||1e9))||(b._antScore-a._antScore);}
+  contSort==='foryou'?function(a,b){return (b._antScore-a._antScore)||(b.goatProbability-a.goatProbability)||a.title.localeCompare(b.title);}
   :contSort==='title'?function(a,b){return a.title.localeCompare(b.title);}
-  :contSort==='window'?function(a,b){var da=parseWindowDate(a.window),db=parseWindowDate(b.window);if(!da&&!db)return a.title.localeCompare(b.title);if(!da)return 1;if(!db)return -1;return da-db;}
-  :function(a,b){return b.goatProbability-a.goatProbability;});
+  :contSort==='window'?function(a,b){return (windowSortKey(a.window)-windowSortKey(b.window))||a.title.localeCompare(b.title);}
+  :function(a,b){return (b.goatProbability-a.goatProbability)||(b._antScore-a._antScore)||a.title.localeCompare(b.title);});
  pool.sort(function(a,b){return (settled(a)-settled(b))||bySort(a,b);});
- $$('.contMedBtn').forEach(b=>{var med=b.dataset.med;var on=med===contMedium;var mc=MED[med]||'#818cf8';b.style.color=on?mc:'#94a3b8';b.style.borderColor=on?mc+'88':'rgba(148,163,184,.25)';b.style.background=on?mc+'18':'transparent';b.style.fontWeight=on?'700':'400';
-  var n=med==='all'?contenders.length:contenders.filter(function(c){return c.medium===med;}).length;
+ var upcoming=upcomingContenders();
+ $$('.contMedBtn').forEach(b=>{var med=b.dataset.med;var on=med===contMedium;var mc=CONT_MED_COLOR[med]||'#818cf8';b.style.color=on?mc:'#94a3b8';b.style.borderColor=on?mc+'88':'rgba(148,163,184,.25)';b.style.background=on?mc+'18':'transparent';b.style.fontWeight=on?'700':'400';
+  var n=med==='all'?upcoming.length:upcoming.filter(function(c){return c.medium===med;}).length;
   b.textContent=(b.dataset.medLabel||(b.dataset.medLabel=b.textContent))+' ('+n+')';});
- var vc=$('#contVerifiedCount');if(vc){var verifiedN=pool.filter(function(c){return c.verified;}).length;vc.textContent='◉ '+verifiedN+'/'+pool.length+' spot-checked';}
- if(!pool.length){$('#contenderGrid').innerHTML='<div class="panel p-6 text-center text-[12px] text-slate-500 col-span-full">No contenders match'+(cq?' "'+esc(cq)+'"':'')+(contMedium!=='all'?' in '+contMedium:'')+'. Try a different medium or search term.</div>';return;}
- $('#contenderGrid').innerHTML=pool.map(c=>{const col=MED[c.medium]||'#94a3b8';
-  var antCol=c._antScore>=88?'#fbbf24':c._antScore>=78?'#f0abfc':'#818cf8';
-  var reasonLine=(c._antReasons&&c._antReasons.length)?'<div class="text-[10.5px] mt-1.5" style="color:'+antCol+'">\u2605 For you: '+esc(c._antReasons.join(' \u00b7 '))+'</div>':'';
-  var MEDICON={Film:'🎬',TV:'📺',Game:'🎮',Book:'📖'};
-  return '<div class="panel p-4 flex gap-3.5 fade-in'+(isShelved(c)?' opacity-60':'')+'"><div class="shrink-0 flex flex-col items-center gap-2.5">'
-  +'<div class="flex flex-col items-center gap-0.5">'+gaugeC(c._antScore,antCol)+'<span class="lbl" style="color:'+antCol+';font-weight:700">For You</span></div>'
-  +'<div class="flex flex-col items-center gap-0.5 opacity-60">'+gauge(c.goatProbability)+'<span class="lbl">Editorial</span></div></div>'
-  +'<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="text-[14px] font-bold text-slate-50 leading-tight">'+esc(c.title)+'</span><span class="chip" style="color:'+col+';border-color:'+col+'44">'+(MEDICON[c.medium]||'')+' '+c.medium.toUpperCase()+'</span>'+(c.migratedTo?'':'<button type="button" class="chip contWatchBtn" data-cid="'+esc(c.id)+'" aria-pressed="'+(c.watchRank?'true':'false')+'" style="cursor:pointer;'+(c.watchRank?'color:#0B0F19;background:#fb7185;border-color:#fb7185;font-weight:800':'color:#fda4af;border-color:#fb718555')+'" title="'+(c.watchRank?'On your personal watchlist \u2014 tap to remove it':'Add to your personal watchlist \u2014 it will lead your For You ranking')+'">'+(c.watchRank?'\u2665 WATCHLIST #'+c.watchRank:'\u2661 WATCHLIST')+'</button>')+(c.migratedTo?'<button type="button" class="chip contMigratedBtn" data-q="'+esc(c.migratedTo)+'" style="color:#0B0F19;background:#4ade80;border-color:#4ade80;font-weight:800;cursor:pointer" title="Released and reconciled into the scored corpus with real review data \u2014 click to view it in the Global Controller">\u2713 IN LEDGER \u2014 VIEW SCORE</button>':'')+(isShelved(c)?'<span class="chip" style="color:#e2e8f0;background:#475569;border-color:#475569;font-weight:800" title="Cancelled or confirmed not moving forward -- kept in the ledger for the record rather than deleted.">\u2715 SHELVED</span>':isPastWindow(c)?'<span class="chip" style="color:#0B0F19;background:#fb923c;border-color:#fb923c;font-weight:800" title="This window has passed but the entry has not been checked or reconciled -- likely due for a status update (see NOTES.md refresh runbook).">\u26a0 WINDOW PASSED \u2014 CHECK STATUS</span>':(!c.migratedTo&&/^Released/.test(c.window||''))?'<span class="chip" style="color:#0B0F19;background:#86efac;border-color:#86efac;font-weight:800" title="Out now. It joins the scored library at the next refresh, once real review data exists for it.">\u2713 RELEASED</span>':'')+'</div>'
-  +'<div class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 mt-2 text-[11px]">'
-  +'<span class="text-slate-500">Lead</span><span class="text-slate-200 min-w-0 truncate">'+esc(c.creativeLead)+'</span>'
-  +'<span class="text-slate-500">Where</span><span class="text-slate-300 min-w-0 truncate">'+esc(c.platform)+'</span>'
-  +'<span class="text-slate-500">Window</span><span class="text-indigo-300 font-semibold">'+esc(c.window)+'</span>'
-  +'</div>'
-  +reasonLine
-  +'<p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">'+esc(c.pedigree)+'</p>'
-  +(c.verified?'<div class="text-[9.5px] mt-1" style="color:#4ade8090" title="Release status and any review scores were checked against live sources on this date">◉ Spot-checked '+esc(c.verified)+'</div>':'<div class="text-[9.5px] mt-1" style="color:#f8717190" title="Still running on the original editorial estimate -- hasn’t been checked against live sources yet. See NOTES.md for the refresh runbook.">◯ Not yet spot-checked</div>')
-  +'</div></div>';}).join('');
+ var shown=mine.concat(pool);
+ var vc=$('#contVerifiedCount');if(vc){var verifiedN=shown.filter(function(c){return c.verified;}).length;vc.textContent='◉ '+verifiedN+'/'+shown.length+' spot-checked';}
+ // 1. Your Watchlist
+ var mineEl=$('#contMine');
+ if(mineEl){
+  if(!mineAll.length&&!outNow.length){mineEl.innerHTML='';mineEl.classList.add('hidden');}
+  else{
+   var dated=mineAll.filter(function(c){return parseWindowDate(c.window)&&!isPastWindow(c);}).sort(function(a,b){return parseWindowDate(a.window)-parseWindowDate(b.window);});
+   var next=dated[0];
+   var nextLine=next?'<span class="text-[11px]" style="color:#fda4af">Next up: <strong style="color:#ffe4e6">'+esc(next.title)+'</strong> \u00b7 '+esc(windowCountdown(next.window))+'</span>':'';
+   var outLine=outNow.length?'<div class="flex flex-wrap items-center gap-1.5 mt-3 pt-3" style="border-top:1px solid #fb718522"><span class="text-[10px] uppercase tracking-[.14em]" style="color:#86efac">\u2713 Out now</span>'
+    +outNow.map(function(c){return c.migratedTo
+     ?'<button type="button" class="chip contMigratedBtn" data-q="'+esc(c.migratedTo)+'" style="color:#bbf7d0;border-color:#4ade8066;cursor:pointer" title="Released \u2014 it\u2019s in your ledger now, where you can own, tier and rate it">'+esc(c.title)+' \u2014 in your ledger \u2192</button>'
+     :'<span class="chip" style="color:#bbf7d0;border-color:#4ade8044" title="Released \u2014 it joins your ledger at the next Refresh Ledger run, once review data exists">'+esc(c.title)+' \u2014 joins your ledger at the next refresh</span>';}).join('')+'</div>':'';
+   var body=mine.length?'<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">'+mine.map(function(c){return contenderCard(c,true);}).join('')+'</div>'
+    :(mineAll.length?'<div class="text-[11px] text-slate-500 mt-3">Nothing on your watchlist matches this '+(cq&&contMedium!=='all'?'search and filter':cq?'search':'filter')+'.</div>':'');
+   mineEl.innerHTML='<div class="panel p-4 md:p-5" style="border-color:#fb718555;background:linear-gradient(180deg,rgba(251,113,133,.07),var(--panel) 70%)">'
+    +'<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-[13px] font-bold uppercase tracking-[.18em]" style="color:#fda4af">\u2665 Your Watchlist <span class="tabular-nums" style="color:#fb7185">'+mineAll.length+'</span></h2>'+nextLine+'</div>'
+    +'<p class="text-[11px] text-slate-500 mt-1">The releases you\u2019re waiting for, soonest first. This list is yours alone. When one comes out it moves into your ledger, ready to own and rate like anything else.</p>'
+    +body+outLine+'</div>';
+   mineEl.classList.remove('hidden');
+  }
+ }
+ var headEl=$('#contSharedHead');
+ if(headEl){
+  var sortName={foryou:'ranked For You',prob:'ranked by Editorial odds',title:'A\u2013Z',window:'soonest first'}[contSort]||'';
+  headEl.innerHTML=(mineEl&&!mineEl.classList.contains('hidden'))?'<div class="flex items-baseline gap-2 mt-6 mb-3"><h2 class="text-[13px] font-bold uppercase tracking-[.18em] text-slate-200">Everyone\u2019s Contenders</h2><span class="text-[11px] text-slate-500">the shared list, '+sortName+'</span></div>':'';
+ }
+ // 2. The shared list
+ if(!pool.length){$('#contenderGrid').innerHTML='<div class="panel p-6 text-center text-[12px] text-slate-500 col-span-full">No '+(mine.length?'other ':'')+'contenders match'+(cq?' "'+esc(cq)+'"':'')+(contMedium!=='all'?' in '+esc(contMedium):'')+'.'+(cq||contMedium!=='all'?' Try a different medium or search term.':'')+'</div>';return;}
+ $('#contenderGrid').innerHTML=pool.map(function(c){return contenderCard(c,false);}).join('');
 }
 
 /* ===================== VIEW 7 · PERSONAL GOAT PROFILE ===================== */
@@ -2202,7 +2318,7 @@ goatProfile.recs.forEach(c=>{
    mutateProfile below. Nothing outside the profile is touched, so the corpus indices computed
    further down (Cosmic Horror, Soundtrack, ratings, genre families) stay valid across calls. */
 function recomputeProfileDerived(){
- applyContenderWatchRanks();
+ applyContenderWatchlist();
  applyOwnershipFromProfile();
  recomputeTasteScores();
  rebuildGeneratedRecs();
@@ -4924,7 +5040,7 @@ function handleProfileEditClick(btn){
    No longer surfaced in the header (it fell too far behind real changes to be worth showing), but
    kept here as the project's own record. Bump APP_VERSION and add a CHANGELOG entry whenever a
    change is worth remembering; cosmetic tweaks don't need a bump. */
-const APP_VERSION='1.56.0';
+const APP_VERSION='1.58.0';
 // CHANGELOG (the in-app version history) lives in data/changelog.js.
 
 /* ===== Suggestion box: shared Supabase table, visible to everyone =====
@@ -5922,7 +6038,7 @@ function renderHeadStats(){
  el.innerHTML=[
   {icon:'◈',label:'Indexed Works',n:ALL.length,color:'#5eead4'},
   {icon:'✓',label:'Owned',n:ALL.filter(function(x){return x.owned;}).length,color:'#4ade80'},
-  {icon:'🔮',label:'Contenders',n:contenders.length,color:'#c084fc'}
+  {icon:'🔮',label:'Contenders',n:upcomingContenders().length,color:'#c084fc'}
  ].map(function(s){
   return '<div class="statTile"><span class="statIcon" style="color:'+s.color+'">'+s.icon+'</span><div><div class="statNum" style="color:'+s.color+'">'+s.n.toLocaleString()+'</div><div class="statLbl">'+s.label+'</div></div></div>';
  }).join('');
@@ -5954,7 +6070,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.contMedBtn');if
 document.addEventListener('click',e=>{const b=e.target.closest('.contSortBtn');if(b){contSort=b.dataset.sort;$$('.contSortBtn').forEach(function(x){x.classList.toggle('on',x===b);});renderContenders();scheduleURLSync();}});
 let contSearchT=null;
 on('#contSearch','input',e=>{clearTimeout(contSearchT);const v=e.target.value;contSearchT=setTimeout(()=>{contSearchQ=v;renderContenders();scheduleURLSync();},120);});
-/* ♡ on a contender card: adds it to the end of your watchlist, or takes it off. Saved through
+/* ♡ on a contender card: puts it on your watchlist (up in the Your Watchlist area) or takes it off. Saved through
    mutateProfile like every other edit, so it syncs to the cloud account and merges per title. */
 function toggleContenderWatch(cid){
  mutateProfile(p=>{
@@ -5964,6 +6080,7 @@ function toggleContenderWatch(cid){
   p.watchlist=wl;
  });
  renderContenders();
+ renderHeadStats();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('.contWatchBtn');if(b)toggleContenderWatch(b.dataset.cid);});
 document.addEventListener('click',e=>{const b=e.target.closest('.contMigratedBtn');if(b){clearAllFilters();state.q=b.dataset.q;const qi=$('#q');if(qi)qi.value=b.dataset.q;switchView('controller');refresh();}});
@@ -6027,6 +6144,7 @@ var _rzT;window.addEventListener('resize',function(){clearTimeout(_rzT);_rzT=set
  window.state=state;
  window.PERSONAL_PROFILE=PERSONAL_PROFILE;
  window.filtered=filtered;
+ window.contenderView={windowSortKey:windowSortKey,isShelved:isShelved,isPastWindow:isPastWindow,isOutNow:isOutNow,upcomingContenders:upcomingContenders};
  window.refresh=refresh;
  window.switchView=switchView;
  window.CH=CH;

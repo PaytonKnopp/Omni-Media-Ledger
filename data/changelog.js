@@ -3,6 +3,13 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.58.0',date:'2026-12-18',summary:'Contenders Ledger: Your Watchlist gets its own area at the top, and the shared list below is the same 50 for everyone.',notes:[
+  'Tap \u2661 Watchlist on any upcoming title to pin it to Your Watchlist, soonest release first, with a countdown once it has a date. Tap it again to take it off.',
+  'When a title on your watchlist comes out, it leaves the list for an Out now link to its place in your ledger, where you can own, tier and rate it like anything else.',
+  'Everyone\u2019s Contenders, underneath, is the shared list, ranked For You, and never repeats what is already in your watchlist.',
+  'For You now counts the franchise, not just the director: loving the Lord of the Rings films lifts The Hunt for Gollum, and an adaptation finds its source.',
+  'New: The Heart in Winter, Steven Spielberg\u2019s first Western, written by Paul Thomas Anderson.'
+ ]},
  {v:'1.57.0',date:'2026-12-10',summary:'Filter by original language: a new English chip in the genre row shows English-language works, or everything first made in another language.',notes:[
   'Click English once for works first made in English. Click again for everything first made in another language, from Japanese anime and Korean thrillers to Russian novels. Click a third time to turn it off. It works like every other genre chip: it combines with the genres you pick, shows in the active filters, clears with Reset Filters or clear genres, and a link keeps it.',
   'It covers every film, series and book. Games ship in many languages at once and no source says which one a game was written in, so games leave the list while English is on, in either direction.',

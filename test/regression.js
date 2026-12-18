@@ -2825,6 +2825,84 @@ async function runRatingFlow(browser, file) {
   if (pageErrors.length) pageErrors.forEach(e => console.log('     ' + e));
 }
 
+// Contenders: Your Watchlist area above the shared list. The owner's picks show only for the owner
+// and PK Sample profiles; nothing shows twice; the area runs soonest first; and ♡ moves a title
+// between the shared list and the area, saved in the profile.
+async function runContendersWatchlistFlow(browser, file) {
+  const full = 'file://' + path.join(ROOT, file);
+  const open = async (startBtn) => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    await page.route('**/supabase-js*/**', route => route.abort());
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(full);
+    await waitForBoot(page);
+    const gate = await page.evaluate(() => { const g = document.getElementById('onboardGate'); return !!g && !g.classList.contains('hidden'); });
+    if (gate) { await page.click(startBtn); await waitForBoot(page); }
+    await page.evaluate(() => { const b = document.querySelector('#nav .navBtn[data-view="contenders"]'); if (b) b.click(); });
+    await settle(page);
+    return { page, errors };
+  };
+  const read = page => page.evaluate(() => {
+    const titles = sel => Array.from(document.querySelectorAll(sel + ' .contCard')).map(c => c.dataset.cid);
+    const mineEl = document.getElementById('contMine');
+    const tile = Array.from(document.querySelectorAll('#headStats .statTile')).find(t => /Contenders/i.test(t.textContent));
+    return {
+      areaShown: !!mineEl && !mineEl.classList.contains('hidden'),
+      mine: titles('#contMine'), shared: titles('#contenderGrid'),
+      keys: titles('#contMine').map(id => { const v = window.contenderView; const c = contenders.find(x => x.id === id); return (v.isShelved(c) || v.isPastWindow(c)) ? Infinity : v.windowSortKey(c.window); }),
+      personal: contenders.filter(c => c.personal && !c.migratedTo).map(c => c.id),
+      wl: Object.keys(window.PERSONAL_PROFILE.watchlist || {}),
+      upcoming: window.contenderView.upcomingContenders().length,
+      tile: tile ? parseInt(tile.textContent.replace(/[^0-9]/g, ''), 10) : NaN,
+      outNow: Array.from(mineEl.querySelectorAll('.contMigratedBtn')).map(b => b.dataset.q)
+    };
+  });
+
+  // The PK Sample: the owner's picks, in their own area.
+  {
+    const { page, errors } = await open(file === 'share.html' ? '#onboardBlank' : '#onboardSample');
+    let r = await read(page);
+    if (file !== 'share.html') {
+      check('PK Sample: Your Watchlist shows above the shared list', r.areaShown && r.mine.length > 0);
+      check('PK Sample: every personal pick is in Your Watchlist', r.personal.every(id => r.mine.includes(id)));
+      check('PK Sample: nothing in Your Watchlist is repeated in the shared list', !r.mine.some(id => r.shared.includes(id)));
+      check('PK Sample: Your Watchlist runs soonest first', r.keys.every((k, i) => i === 0 || k >= r.keys[i - 1]), r.keys.join(','));
+      check('the Contenders header tile counts what this profile can see that is still to come', r.tile === r.upcoming);
+      // ♡ on a shared card lifts it into the area and saves it; ♡ again puts it back.
+      const pick = await page.evaluate(() => { const b = document.querySelector('#contenderGrid .contWatchBtn[aria-pressed="false"]'); return b && b.dataset.cid; });
+      await page.click('#contenderGrid .contWatchBtn[data-cid="' + pick + '"]');
+      await settle(page);
+      r = await read(page);
+      check('♡ on a shared contender moves it into Your Watchlist and saves it', !!pick && r.mine.includes(pick) && !r.shared.includes(pick) && r.wl.includes(pick));
+      await page.click('#contMine .contWatchBtn[data-cid="' + pick + '"]');
+      await settle(page);
+      r = await read(page);
+      check('♡ again takes it off and returns it to the shared list', !r.mine.includes(pick) && r.shared.includes(pick) && !r.wl.includes(pick));
+    }
+    check('no uncaught page errors on the Contenders tab (PK Sample)', errors.length === 0);
+    if (errors.length) errors.forEach(e => console.log('     ' + e));
+    await page.close();
+  }
+
+  // A blank profile: the shared list only, and none of the owner's personal picks.
+  {
+    const { page, errors } = await open('#onboardBlank');
+    await page.evaluate(() => { localStorage.setItem('omniLedgerProfile', '{}'); });
+    await page.reload();
+    await waitForBoot(page);
+    await page.evaluate(() => { const b = document.querySelector('#nav .navBtn[data-view="contenders"]'); if (b) b.click(); });
+    await settle(page);
+    const r = await read(page);
+    check('blank profile: no Your Watchlist area', !r.areaShown && r.mine.length === 0);
+    check('blank profile: the owner\'s personal picks are not shown', !r.personal.some(id => r.shared.includes(id)));
+    check('blank profile: the header tile counts the shared upcoming list', r.tile === r.upcoming);
+    check('no uncaught page errors on the Contenders tab (blank profile)', errors.length === 0);
+    if (errors.length) errors.forEach(e => console.log('     ' + e));
+    await page.close();
+  }
+}
+
 async function runTabFiltersFlow(browser, file) {
   const full = 'file://' + path.join(ROOT, file);
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
@@ -5489,6 +5567,7 @@ async function runFlow(browser, name, fn) {
     await runFlow(browser, t + ' — a profile saved before the edition vocabulary changed', () => runLegacyProfileFlow(browser, t));
     await runFlow(browser, t + ' — personal ratings (migration, popup, GOAT Match blend, filters)', () => runRatingFlow(browser, t));
     await runFlow(browser, t + ' — tab filters, search/sort, URL bookmarking', () => runTabFiltersFlow(browser, t));
+    await runFlow(browser, t + ' — Contenders: Your Watchlist and the shared list', () => runContendersWatchlistFlow(browser, t));
     await runFlow(browser, t + ' — completed (watched / read / played)', () => runCompletedFlow(browser, t));
     await runFlow(browser, t + ' — Watchlist To Buy shelf', () => runToBuyFlow(browser, t));
     await runFlow(browser, t + ' — franchise / standalone filter', () => runFranchiseFilterFlow(browser, t));

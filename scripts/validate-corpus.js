@@ -739,6 +739,61 @@ console.log('\n=== PK Sample ===');
   }
 }
 
+/* ===================== the Contenders Ledger (data/contenders.js) ===================== */
+
+// The shared list is what everyone sees, so it holds exactly the 50 most anticipated titles after
+// each quarterly refresh; between refreshes it only shrinks, as titles release. "personal":true
+// entries sit outside it: on the owner's watchlist only (data/pk-sample.js), never counted in the
+// 50, never shown to anyone else. Each check here guards something a refresh could quietly break.
+{
+  console.log('\n=== Contenders Ledger ===');
+  let cont, pk;
+  try { cont = new Function(fs.readFileSync(path.join(ROOT, 'data/contenders.js'), 'utf8') + '\nreturn contenders;')(); } catch (e) { cont = null; }
+  check('data/contenders.js parses and declares the contenders array', Array.isArray(cont));
+  try { pk = new Function(fs.readFileSync(path.join(ROOT, 'data/pk-sample.js'), 'utf8') + '\nreturn PK_SAMPLE_PROFILE;')(); } catch (e) { pk = null; }
+  if (Array.isArray(cont)) {
+    const MEDIA = ['Film', 'TV', 'Game', 'Book'];
+    const REQUIRED = ['id', 'title', 'medium', 'creativeLead', 'platform', 'window', 'goatProbability', 'pedigree'];
+    const missing = cont.filter(c => REQUIRED.some(f => c[f] === undefined || c[f] === ''));
+    check('every contender has ' + REQUIRED.join(', '), !missing.length);
+    detail(missing.map(c => c.id + ' ' + c.title));
+    const dupIds = cont.map(c => c.id).filter((id, i, a) => a.indexOf(id) !== i);
+    check('contender ids are unique', !dupIds.length);
+    detail(dupIds);
+    const norm = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const dupTitles = cont.map(c => norm(c.title)).filter((t, i, a) => a.indexOf(t) !== i);
+    check('contender titles are unique (a personal pick is never also a second, shared entry)', !dupTitles.length);
+    detail(dupTitles);
+    const badId = cont.filter(c => !/^c\d+$/.test(c.id));
+    check('contender ids look like c<number>', !badId.length);
+    detail(badId.map(c => c.id));
+    const badMedium = cont.filter(c => !MEDIA.includes(c.medium));
+    check('every contender medium is one of ' + MEDIA.join(', '), !badMedium.length);
+    detail(badMedium.map(c => c.id + ' ' + c.medium));
+    const badProb = cont.filter(c => !(Number.isInteger(c.goatProbability) && c.goatProbability >= 0 && c.goatProbability <= 100));
+    check('every goatProbability is a whole number 0-100', !badProb.length);
+    detail(badProb.map(c => c.id + ' ' + c.goatProbability));
+    const badPersonal = cont.filter(c => c.personal !== undefined && c.personal !== true);
+    check('"personal" is either true or absent', !badPersonal.length);
+    detail(badPersonal.map(c => c.id));
+    const badVerified = cont.filter(c => c.verified !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(c.verified));
+    check('every verified date is YYYY-MM-DD', !badVerified.length);
+    detail(badVerified.map(c => c.id + ' ' + c.verified));
+    const sharedUpcoming = cont.filter(c => !c.personal && !c.migratedTo);
+    check('the shared list holds at most 50 upcoming titles (' + sharedUpcoming.length + ' now)', sharedUpcoming.length <= 50);
+    if (sharedUpcoming.length < 50) warn('the shared list is ' + (50 - sharedUpcoming.length) + ' short of 50; the quarterly refresh tops it back up');
+    if (pk && pk.watchlist) {
+      const ids = new Set(cont.map(c => c.id));
+      const wl = Object.keys(pk.watchlist);
+      const orphanPersonal = cont.filter(c => c.personal && !c.migratedTo && !wl.includes(c.id));
+      check('every personal contender is on the PK Sample watchlist (nobody else can see it)', !orphanPersonal.length);
+      detail(orphanPersonal.map(c => c.id + ' ' + c.title));
+      const unknownWl = wl.filter(id => !ids.has(id));
+      if (unknownWl.length) warn('PK Sample watchlist ids no longer in data/contenders.js (released and removed; harmless)', unknownWl);
+    }
+  }
+}
+
 /* ===================== optional health report ===================== */
 
 if (REPORT) {
