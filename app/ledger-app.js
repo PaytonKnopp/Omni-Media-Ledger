@@ -4555,7 +4555,7 @@ function renderDeferredProfileView(v){
   if(typeof renderGoatSearchResults==='function')renderGoatSearchResults();
  }
  else if(v==='creators'&&typeof renderCreators==='function')renderCreators(state,ALL,$,$$);
- else if(v==='contenders'&&typeof renderContenders==='function')renderContenders();
+ else if(v==='contenders'&&typeof renderContenders==='function'){syncPkWatchlist();renderContenders();renderHeadStats();}
  else if(v==='matrix'&&typeof renderMatrices==='function')renderMatrices(ALL,$,$$);
 }
 /* Everything cardHTML reads straight off the profile rather than off the work it is drawing:
@@ -6072,6 +6072,30 @@ let contSearchT=null;
 on('#contSearch','input',e=>{clearTimeout(contSearchT);const v=e.target.value;contSearchT=setTimeout(()=>{contSearchQ=v;renderContenders();scheduleURLSync();},120);});
 /* ♡ on a contender card: puts it on your watchlist (up in the Your Watchlist area) or takes it off. Saved through
    mutateProfile like every other edit, so it syncs to the cloud account and merges per title. */
+/* The owner's new picks reach the owner's account and PK Sample accounts by themselves. The PK
+   Sample watchlist (data/pk-sample.js) is where a pick is added for good; a saved profile only
+   copied it once, at onboarding, so a pick added later (The Heart in Winter, say) never reached
+   an account that already existed. Each pick is offered exactly once: its id goes into
+   pkWatchlistSeen, so one taken off with the ♡ stays off. Only for a profile saved in this browser
+   (a fresh one is still on the built-in defaults), and only for titles still to come. Saved
+   through mutateProfile, so it syncs like a ♡ tap. Runs when the Contenders tab opens. */
+function syncPkWatchlist(){
+ if(!PROFILE_FROM_STORAGE||typeof PK_SAMPLE_PROFILE==='undefined'||!isPaytonSampleProfile())return false;
+ const pkIds=Object.keys((PK_SAMPLE_PROFILE&&PK_SAMPLE_PROFILE.watchlist)||{});
+ const wl=PERSONAL_PROFILE.watchlist||{};
+ const seen=new Set(Array.isArray(PERSONAL_PROFILE.pkWatchlistSeen)?PERSONAL_PROFILE.pkWatchlistSeen:[]);
+ const unseen=pkIds.filter(id=>!seen.has(id));
+ if(!unseen.length)return false;
+ const toAdd=unseen.filter(id=>{const c=contenders.find(x=>x.id===id);return c&&!wl[id]&&!isOutNow(c);});
+ mutateProfile(p=>{
+  const w=Object.assign({},p.watchlist||{});
+  let next=Object.keys(w).reduce((m,k)=>Math.max(m,Number(w[k])||0),0);
+  toAdd.forEach(id=>{w[id]=++next;});
+  p.watchlist=w;
+  p.pkWatchlistSeen=Array.from(new Set((Array.isArray(p.pkWatchlistSeen)?p.pkWatchlistSeen:[]).concat(pkIds)));
+ });
+ return true;
+}
 function toggleContenderWatch(cid){
  mutateProfile(p=>{
   const wl=Object.assign({},p.watchlist||{});

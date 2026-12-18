@@ -2880,6 +2880,29 @@ async function runContendersWatchlistFlow(browser, file) {
       r = await read(page);
       check('♡ again takes it off and returns it to the shared list', !r.mine.includes(pick) && r.shared.includes(pick) && !r.wl.includes(pick));
     }
+    if (file !== 'share.html') {
+      // An account cloned from the PK Sample before a pick was added gets it the next time
+      // Contenders opens -- once: taken off again, it stays off after a reload.
+      const added = Object.keys(await page.evaluate(() => PK_SAMPLE_PROFILE.watchlist)).filter(id => r.mine.includes(id)).pop();
+      await page.evaluate(id => {
+        const p = JSON.parse(localStorage.getItem('omniLedgerProfile'));
+        delete p.watchlist[id]; delete p.pkWatchlistSeen;
+        localStorage.setItem('omniLedgerProfile', JSON.stringify(p));
+      }, added);
+      const reopen = async () => {
+        await page.reload();
+        await waitForBoot(page);
+        await page.evaluate(() => { const b = document.querySelector('#nav .navBtn[data-view="contenders"]'); if (b) b.click(); });
+        await settle(page);
+        return read(page);
+      };
+      r = await reopen();
+      check('a PK Sample account missing a newer pick gets it when Contenders opens', !!added && r.mine.includes(added) && r.wl.includes(added));
+      await page.click('#contMine .contWatchBtn[data-cid="' + added + '"]');
+      await settle(page);
+      r = await reopen();
+      check('a pick taken off is not added back on the next visit', !r.mine.includes(added) && !r.wl.includes(added));
+    }
     check('no uncaught page errors on the Contenders tab (PK Sample)', errors.length === 0);
     if (errors.length) errors.forEach(e => console.log('     ' + e));
     await page.close();
