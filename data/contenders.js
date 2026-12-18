@@ -3,12 +3,15 @@
 // data can grow without making that file harder to work in.
 //
 // Two kinds of entry:
-// - The shared list: exactly 50 upcoming titles (no "personal", no "migratedTo"), the most
-//   anticipated, highest-pedigree releases, shown to everyone and ranked by each person's taste.
+// - The shared list: exactly 50 upcoming titles (no "personal", no "migratedTo", window not
+//   "Released ..." or "Cancelled ..."), the most anticipated, highest-pedigree releases, shown to
+//   everyone and ranked by each person's taste.
 // - "personal":true entries: on the owner's watchlist (data/pk-sample.js) but not part of the
 //   shared 50. Only the owner's account and PK Sample accounts see them, in the Your Watchlist area.
-//   They don't count toward the 50 and stay until they release. A released entry gets "migratedTo"
-//   (the corpus id it became) and is then removed; ids are never reused (watchlists key on them).
+//   They don't count toward the 50 and stay until they release.
+// Release: the quarterly refresh marks a released entry's window "Released Month D, YYYY"; the next
+// Refresh Ledger run adds it to the corpus and sets "migratedTo" (the corpus id it became); the
+// quarterly refresh after that removes it. Ids are never reused (watchlists key on them).
 'use strict';
 const contenders=[
 {"id":"c02","title":"Dune: Part Three","medium":"Film","creativeLead":"Denis Villeneuve","platform":"Warner Bros. · IMAX","window":"December 18, 2026","goatProbability":96,"pedigree":"Messiah's trap closes — Villeneuve has called Part Three the destination his diptych was built to reach. First trailer dropped July 2026 to a huge response; shares its December 18 date with Avengers: Doomsday (“Dunesday”).","verified":"2026-09-22","migratedTo":"m2690"},

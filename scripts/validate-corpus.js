@@ -779,7 +779,9 @@ console.log('\n=== PK Sample ===');
     const badVerified = cont.filter(c => c.verified !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(c.verified));
     check('every verified date is YYYY-MM-DD', !badVerified.length);
     detail(badVerified.map(c => c.id + ' ' + c.verified));
-    const sharedUpcoming = cont.filter(c => !c.personal && !c.migratedTo);
+    // Released (waiting for the next Refresh Ledger run to bring it into the corpus) and Cancelled
+    // entries are kept for the record but are not upcoming, so they don't take one of the 50 places.
+    const sharedUpcoming = cont.filter(c => !c.personal && !c.migratedTo && !/^(Released|Cancelled)/.test(c.window || ''));
     check('the shared list holds at most 50 upcoming titles (' + sharedUpcoming.length + ' now)', sharedUpcoming.length <= 50);
     if (sharedUpcoming.length < 50) warn('the shared list is ' + (50 - sharedUpcoming.length) + ' short of 50; the quarterly refresh tops it back up');
     if (pk && pk.watchlist) {
