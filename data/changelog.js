@@ -8,7 +8,8 @@ const CHANGELOG=[
   'When a title on your watchlist comes out, it leaves the list for an Out now link to its place in your ledger, where you can own, tier and rate it like anything else.',
   'Everyone\u2019s Contenders, underneath, is the shared list, ranked For You, and never repeats what is already in your watchlist.',
   'For You now counts the franchise, not just the director: loving the Lord of the Rings films lifts The Hunt for Gollum, and an adaptation finds its source.',
-  'New: The Heart in Winter, Steven Spielberg\u2019s first Western, written by Paul Thomas Anderson.'
+  'New: The Heart in Winter, Steven Spielberg\u2019s first Western, written by Paul Thomas Anderson.',
+  'Accounts that started from the PK Sample pick up new titles added to it on their own, once each: take one off and it stays off.'
  ]},
  {v:'1.57.0',date:'2026-12-10',summary:'Filter by original language: a new English chip in the genre row shows English-language works, or everything first made in another language.',notes:[
   'Click English once for works first made in English. Click again for everything first made in another language, from Japanese anime and Korean thrillers to Russian novels. Click a third time to turn it off. It works like every other genre chip: it combines with the genres you pick, shows in the active filters, clears with Reset Filters or clear genres, and a link keeps it.',
