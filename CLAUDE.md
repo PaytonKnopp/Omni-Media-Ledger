@@ -49,3 +49,24 @@ Rules for Claude when making changes in this repo:
 
 Goal: changes get committed to the branch in seconds of checking, and the
 full suite runs only when the user asks for it.
+
+# Contenders Ledger rules (every routine and session follows these)
+
+`data/contenders.js` holds two kinds of entry; its header comment says the same.
+
+- **Shared entries** (no `personal` field) are the list everyone sees. Wherever a prompt or a
+  routine says the file should hold **50 entries**, it means **50 shared upcoming entries**: no
+  `personal`, no `migratedTo`, window not starting "Released" or "Cancelled". Count only those.
+- **Personal entries** (`"personal":true`) are the owner's own watchlist picks (they are on the
+  watchlist in `data/pk-sample.js`) and are seen only on the owner's account and PK Sample
+  accounts. They **never count toward the 50**, are never added by a backfill, and are **never
+  removed** for being unverifiable, low-profile, early in development or missing from
+  "most anticipated" lists. Verify them like any other entry and keep them.
+- **When a personal entry releases**, do not delete it: set its window to
+  "Released Month D, YYYY" (and `verified` to today). The next Refresh Ledger run adds it to the
+  corpus and sets `migratedTo`; only an entry carrying `migratedTo` is removed, by the quarterly
+  refresh after that. A cancelled personal entry stays, with window "Cancelled (reason)".
+- Never add or remove the `personal` field, never edit `data/pk-sample.js` from a refresh, and
+  never add a second entry with the same title as an existing one (personal or shared).
+- `node scripts/validate-corpus.js` (part of `test-fast`) checks these rules in its
+  Contenders Ledger section. Its "short of 50" line is only a warning.
