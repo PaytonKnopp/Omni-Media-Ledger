@@ -367,8 +367,9 @@ signed in as payton decide what every newcomer started from. Regenerate the file
 `payton` account directly), add `--dry-run` to preview. It prints what changed by title, refuses a
 profile with nothing tiered or owned, and refuses ids missing from the corpus (`--drop-unknown`
 leaves them out); `validate-corpus` re-checks the same things on every run. It also cleans an export
-without hand edits: account-only fields (`pkSampleOrigin`, `pkWatchlistSeen`) are left out, ids in
-`RETIRED_WORK_IDS` (`app/format.js`) move to the record they became, and contenders that are out now
+without hand edits: account-only fields (`pkSampleOrigin`, `pkWatchlistSeen`) are left out, the app's
+boot remap (`remapRetiredIds` in `app/format.js`) is applied, so ids in `RETIRED_WORK_IDS` move to the
+record they became and ownership in `DROPPED_OWNED_IDS` is removed, and contenders that are out now
 (`migratedTo` or a "Released" window) leave the watchlist, which is renumbered 1..n.
 
 **Adding a synced setting** — add the key to `TRACKED` in `index.html`. It is merged as one value

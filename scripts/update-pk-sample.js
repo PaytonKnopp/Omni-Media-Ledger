@@ -16,10 +16,11 @@
  * fetch used to copy. Not the Up Next / Completed list, theme or layout.
  *
  * Account-only state is left out: pkSampleOrigin (the app sets it on the copy) and pkWatchlistSeen
- * (bookkeeping for syncPkWatchlist). Ids the corpus has replaced (app/format.js RETIRED_WORK_IDS) are
- * moved to their new id, keeping their value. Contenders that are out now (released into the corpus, or marked
- * Released) leave the watchlist, and the rest are renumbered 1..n in their order, since the sample's
- * watchlist is what new accounts start from and what syncPkWatchlist offers existing ones.
+ * (bookkeeping for syncPkWatchlist). The app's boot remap (app/format.js) is applied: ids in
+ * RETIRED_WORK_IDS move to the record they became, and ownership in DROPPED_OWNED_IDS is removed.
+ * Contenders that are out now (released into the corpus, or marked Released) leave the watchlist,
+ * and the rest are renumbered 1..n in their order, since the sample's watchlist is what new
+ * accounts start from and what syncPkWatchlist offers existing ones.
  *
  * Before writing, every title id is checked against the corpus. An unknown id is refused rather
  * than written, since it would silently be missing from a newcomer's sample; --drop-unknown removes
@@ -31,6 +32,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const SAMPLE_FILE = path.join(ROOT, 'data', 'pk-sample.js');
 const DEFAULT_HANDLE = 'payton';
@@ -48,12 +50,19 @@ const ID_FIELDS = [
   { key: 'cosmicHorrorCanon', label: 'Cosmic Horror canon', shape: 'keys' },
   { key: 'watchlist', label: 'Contenders watchlist', shape: 'keys' },
 ];
-// Ids the corpus has replaced (old id -> new id): app/format.js RETIRED_WORK_IDS, the same map the
-// app applies to a saved profile at boot.
-const REPLACED_IDS = (() => {
-  const m = fs.readFileSync(path.join(ROOT, 'app', 'format.js'), 'utf8').match(/const RETIRED_WORK_IDS=\{[\s\S]*?\n\};/);
-  return m ? new Function(m[0] + '\nreturn RETIRED_WORK_IDS;')() : {};
-})();
+// The remap the app applies to a saved profile at boot (app/format.js): ids in RETIRED_WORK_IDS move
+// to the record they became, and ownership in DROPPED_OWNED_IDS is removed. Read from the app so
+// the sample can never be cleaned differently from an account.
+function appRemap() {
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'format.js'), 'utf8'), ctx, { filename: 'app/format.js' });
+  return {
+    remap: vm.runInContext('remapRetiredIds', ctx),
+    retired: vm.runInContext('RETIRED_WORK_IDS', ctx),
+    droppedOwned: vm.runInContext('DROPPED_OWNED_IDS', ctx),
+  };
+}
 // Per-account state, never part of a sample.
 const ACCOUNT_ONLY_FIELDS = ['pkSampleOrigin', 'pkWatchlistSeen'];
 const TASTE_FIELDS = ['declaredGoatIds', 'silverTierIds', 'bronzeTierIds', 'ownedMedia', 'ownedBooksExtra', 'ownedGameIds'];
@@ -95,24 +104,23 @@ function outNowContenders() {
   return out;
 }
 
-// Moves replaced ids to their new id (an entry already under the new id wins), in place.
-function remapReplacedIds(profile) {
-  const moved = [];
+// Applies the app's boot remap to the profile in place, and says what it did.
+function remapLikeTheApp(profile) {
+  const { remap, retired, droppedOwned } = appRemap();
+  const r = remap(profile, null);
+  if (!r.changed) return [];
+  const notes = [];
   for (const f of ID_FIELDS) {
-    const v = profile[f.key];
-    for (const [from, to] of Object.entries(REPLACED_IDS)) {
-      if (f.shape === 'list' && Array.isArray(v) && v.map(String).includes(from)) {
-        profile[f.key] = v.map(String).includes(to) ? v.filter(id => String(id) !== from)
-          : v.map(id => (String(id) === from ? to : id));
-        moved.push(f.label + ': ' + from + ' -> ' + to);
-      } else if (f.shape === 'keys' && v && typeof v === 'object' && from in v) {
-        if (!(to in v)) v[to] = v[from];
-        delete v[from];
-        moved.push(f.label + ': ' + from + ' -> ' + to);
-      }
+    const had = new Set(idsOf(profile, f)), has = new Set(idsOf(r.profile, f));
+    for (const id of had) {
+      if (has.has(id)) continue;
+      if (droppedOwned.includes(id) && /^owned/.test(f.key)) notes.push(f.label + ': ' + id + ' removed (nobody owns it)');
+      else if (id in retired) notes.push(f.label + ': ' + id + ' -> ' + retired[id]);
     }
   }
-  return moved;
+  for (const k of Object.keys(profile)) delete profile[k];
+  Object.assign(profile, r.profile);
+  return notes;
 }
 
 // Takes out-now contenders off the watchlist and renumbers the rest 1..n in order, in place.
@@ -219,8 +227,8 @@ async function main() {
   const got = fromCloud ? await profileFromCloud(positional[0] || DEFAULT_HANDLE) : profileFromFile(positional[0]);
   const profile = JSON.parse(JSON.stringify(got.profile));
   for (const k of ACCOUNT_ONLY_FIELDS) delete profile[k];
-  const moved = remapReplacedIds(profile);
-  if (moved.length) console.log('Moved ' + moved.length + ' replaced id(s) to their corpus id:\n    ' + moved.join('\n    '));
+  const remapped = remapLikeTheApp(profile);
+  if (remapped.length) console.log('Applied the app\'s boot remap (app/format.js):\n    ' + remapped.join('\n    '));
   const droppedFromWatchlist = tidyWatchlist(profile);
   if (droppedFromWatchlist.length) {
     console.log('Took ' + droppedFromWatchlist.length + ' released contender(s) off the watchlist:\n    ' + droppedFromWatchlist.join('\n    '));

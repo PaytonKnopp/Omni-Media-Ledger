@@ -61,7 +61,8 @@ if(PROFILE_FROM_STORAGE&&PERSONAL_PROFILE.bookAffinity&&!PERSONAL_PROFILE.rating
  try{localStorage.setItem('omniLedgerProfile',JSON.stringify(PERSONAL_PROFILE));}catch(e){console.warn('omniLedgerProfile failed',e);}
 }
 /* Ten duplicate records were merged (RETIRED_WORK_IDS in app/format.js): a saved profile that
-   rated, tiered or owned a retired id carries that onto the record that was kept. Runs every boot
+   rated, tiered or owned a retired id carries that onto the record that was kept, and ownership
+   nobody has (DROPPED_OWNED_IDS) is removed. Runs every boot
    (it is a no-op once nothing retired remains), writes back only when something moved, and sends
    the matching media_status changes -- the retired id's row deleted, the kept one's upserted -- so
    the normalized table cannot resurrect a retired id through rebuildProfileFromMediaStatus. The

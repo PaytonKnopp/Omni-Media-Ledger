@@ -2474,7 +2474,17 @@ Neil Druckmann, George Miller, Roman Polanski and Duncan Jones (-4 each); Alfons
 -9 and Sam Mendes from 6 to 2; Alex Garland's +8 was removed. New book-creator boosts of -4 for Victor
 Hugo, Madeline Miller and Virgil. Every boost name matches at least one corpus title. Gold, Silver,
 ratings, Cosmic Horror picks and the watchlist's seven upcoming picks did not change.
-The script now does the hand edits earlier refreshes needed: `t144` is in `RETIRED_WORK_IDS` (so the
-owner's own account moves it to `m2035` at boot too, and exports stop carrying it), `pkWatchlistSeen` is
-left out with `pkSampleOrigin`, and the released Dune: Part Three (`c02`), still first on the account's
-watchlist, is left off the sample's, which is renumbered.
+The script now does the hand edits earlier refreshes needed: it applies the app's own boot remap
+(`remapRetiredIds` in `app/format.js`), leaves out `pkWatchlistSeen` with `pkSampleOrigin`, and leaves
+the released Dune: Part Three (`c02`), still first on the account's watchlist, off the sample's, which is
+renumbered.
+
+**Peaky Blinders: The Immortal Man is not owned (2026-12-19, follow-up).** The `t144` "owned" entry every
+export carried was never real: it came from the original hard-coded owned list (`"t144":"BD/DVD"` in the
+first commit), and The Immortal Man is a Netflix film with no disc release (TMDB lists only premiere,
+limited theatrical and digital releases). When the record moved to `m2035` on 2026-10-27, saved accounts
+kept the old id, which had no card, so it could not be turned off; earlier refreshes then carried it into
+the sample as `m2035`. The owner confirmed they do not own it. `t144` is now in `DROPPED_OWNED_IDS`
+(`app/format.js`): at boot its ownership is removed from any saved profile (the `media_status` row is
+cleared through the same diff as the retired-id remap) instead of following `RETIRED_WORK_IDS` onto
+`m2035`; a rating or tier on `t144` still moves to the film. The sample no longer owns it.
