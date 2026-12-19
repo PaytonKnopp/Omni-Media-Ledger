@@ -45,6 +45,20 @@ check('fields with no retired ids, and non-id fields, are untouched', same(r.pro
 check('watchlist: the kept record\'s entry wins a clash, a lone retired entry moves', same(r.watchlist, { m1547: { rank: 2 }, m1810: { rank: 3 } }), r.watchlist);
 check('the input objects are not mutated', same(profile, frozen));
 
+// Ownership nobody has (DROPPED_OWNED_IDS) is removed, not carried onto the kept record; the
+// same id's rating and tier still follow RETIRED_WORK_IDS.
+const DROPPED = vm.runInContext('DROPPED_OWNED_IDS', ctx);
+check('Peaky Blinders: The Immortal Man (t144) ownership is dropped, not remapped', DROPPED.includes('t144'));
+const stray = { ownedMedia: { t144: 'Owned', m01: '4K' }, ratings: { t144: 8 }, bronzeTierIds: ['t144'] };
+const strayFrozen = JSON.parse(JSON.stringify(stray));
+const d = remap(stray, null);
+check('dropped ownership is removed and reported', d.changed === true && same(d.profile.ownedMedia, { m01: '4K' }), d.profile.ownedMedia);
+check('a dropped id\'s rating and tier still move to the kept record', same(d.profile.ratings, { m2035: 8 }) && same(d.profile.bronzeTierIds, ['m2035']), [d.profile.ratings, d.profile.bronzeTierIds]);
+check('dropping does not mutate the input', same(stray, strayFrozen));
+check('dropped ownership is removed from games and books too',
+  same(remap({ ownedGameIds: ['g1', 'x9'], ownedBooksExtra: { x9: 'Paperback' } }, null, {}, ['x9']).profile,
+    { ownedGameIds: ['g1'], ownedBooksExtra: {} }));
+
 const clean = remap({ declaredGoatIds: ['m01'], ratings: { m02: 7 } }, { m03: { rank: 1 } });
 check('a profile with no retired ids reports no change', clean.changed === false);
 check('null inputs pass through', remap(null, null).changed === false);

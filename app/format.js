@@ -61,12 +61,20 @@ const RETIRED_WORK_IDS={
  // Re-entered under another medium: the record moved, so a profile that held the old id follows it.
  t144:'m2035'    // Peaky Blinders: The Immortal Man (a TV entry) -> the film
 };
+/* Ownership nobody has, removed from a saved profile at boot (before the remap, so it does not
+   follow the id onto a kept record). t144 came from the original hard-coded owned list as
+   "BD/DVD", but The Immortal Man is a Netflix film with no disc release; once the record moved to
+   m2035 the stray entry was invisible, so no one could turn it off. Ratings and tiers on t144 still
+   follow RETIRED_WORK_IDS. */
+const DROPPED_OWNED_IDS=['t144'];
 /* Rewrites retired ids in a profile and a watchlist (both plain objects; neither is mutated).
    Lists are remapped and de-duplicated in place of the old entry; for keyed maps (ratings,
    ownership, watchlist entries) the kept record's own value wins when both are present, since it
-   is the one the app has been showing. Returns {profile, watchlist, changed}. */
-function remapRetiredIds(profile,watchlist,retired){
+   is the one the app has been showing. Ownership of a DROPPED_OWNED_IDS id is removed first.
+   Returns {profile, watchlist, changed}. */
+function remapRetiredIds(profile,watchlist,retired,droppedOwned){
  retired=retired||RETIRED_WORK_IDS;
+ droppedOwned=droppedOwned||DROPPED_OWNED_IDS;
  var changed=false;
  function list(a){
   if(!Array.isArray(a))return a;
@@ -92,6 +100,14 @@ function remapRetiredIds(profile,watchlist,retired){
  }
  var p=profile&&typeof profile==='object'?Object.assign({},profile):profile;
  if(p&&typeof p==='object'){
+  ['ownedMedia','ownedBooksExtra'].forEach(function(k){
+   var o=p[k];
+   if(!o||typeof o!=='object'||Array.isArray(o)||!droppedOwned.some(function(id){return Object.prototype.hasOwnProperty.call(o,id);}))return;
+   p[k]=Object.assign({},o);droppedOwned.forEach(function(id){delete p[k][id];});changed=true;
+  });
+  if(Array.isArray(p.ownedGameIds)&&p.ownedGameIds.some(function(id){return droppedOwned.indexOf(id)>=0;})){
+   p.ownedGameIds=p.ownedGameIds.filter(function(id){return droppedOwned.indexOf(id)<0;});changed=true;
+  }
   ['declaredGoatIds','silverTierIds','bronzeTierIds','ownedGameIds','cosmicHorrorDeclaredIds'].forEach(function(k){if(k in p)p[k]=list(p[k]);});
   ['ratings','ownedMedia','ownedBooksExtra'].forEach(function(k){if(k in p)p[k]=keyed(p[k]);});
  }

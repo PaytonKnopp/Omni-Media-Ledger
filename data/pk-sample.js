@@ -277,8 +277,7 @@ const PK_SAMPLE_PROFILE={
   "m238": "Blu-ray",
   "m289": "Blu-ray",
   "t11": "4K",
-  "m2690": "4K",
-  "m2035": "Owned"
+  "m2690": "4K"
  },
  "declaredCanon": [
   {
