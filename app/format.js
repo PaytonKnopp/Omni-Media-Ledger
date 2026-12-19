@@ -57,7 +57,9 @@ const RETIRED_WORK_IDS={
  b1819:'b1633',  // The Case-Book of Sherlock Holmes -> The Casebook of Sherlock Holmes
  b1318:'b1036',  // Quiet -> Quiet: The Power of Introverts in a World That Can't Stop Talking
  b1176:'b406',   // Howl -> Howl and Other Poems
- b214:'b1175'    // The Waste Land and Other Poems -> The Waste Land
+ b214:'b1175',   // The Waste Land and Other Poems -> The Waste Land
+ // Re-entered under another medium: the record moved, so a profile that held the old id follows it.
+ t144:'m2035'    // Peaky Blinders: The Immortal Man (a TV entry) -> the film
 };
 /* Rewrites retired ids in a profile and a watchlist (both plain objects; neither is mutated).
    Lists are remapped and de-duplicated in place of the old entry; for keyed maps (ratings,

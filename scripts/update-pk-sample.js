@@ -15,6 +15,12 @@
  * Only the taste profile is copied -- tiers, owned titles, ratings, boosts -- exactly what the live
  * fetch used to copy. Not the Up Next / Completed list, theme or layout.
  *
+ * Account-only state is left out: pkSampleOrigin (the app sets it on the copy) and pkWatchlistSeen
+ * (bookkeeping for syncPkWatchlist). Ids the corpus has replaced (app/format.js RETIRED_WORK_IDS) are
+ * moved to their new id, keeping their value. Contenders that are out now (released into the corpus, or marked
+ * Released) leave the watchlist, and the rest are renumbered 1..n in their order, since the sample's
+ * watchlist is what new accounts start from and what syncPkWatchlist offers existing ones.
+ *
  * Before writing, every title id is checked against the corpus. An unknown id is refused rather
  * than written, since it would silently be missing from a newcomer's sample; --drop-unknown removes
  * them (and lists each one). A profile with nothing tiered or owned is refused too: that is what a
@@ -42,6 +48,14 @@ const ID_FIELDS = [
   { key: 'cosmicHorrorCanon', label: 'Cosmic Horror canon', shape: 'keys' },
   { key: 'watchlist', label: 'Contenders watchlist', shape: 'keys' },
 ];
+// Ids the corpus has replaced (old id -> new id): app/format.js RETIRED_WORK_IDS, the same map the
+// app applies to a saved profile at boot.
+const REPLACED_IDS = (() => {
+  const m = fs.readFileSync(path.join(ROOT, 'app', 'format.js'), 'utf8').match(/const RETIRED_WORK_IDS=\{[\s\S]*?\n\};/);
+  return m ? new Function(m[0] + '\nreturn RETIRED_WORK_IDS;')() : {};
+})();
+// Per-account state, never part of a sample.
+const ACCOUNT_ONLY_FIELDS = ['pkSampleOrigin', 'pkWatchlistSeen'];
 const TASTE_FIELDS = ['declaredGoatIds', 'silverTierIds', 'bronzeTierIds', 'ownedMedia', 'ownedBooksExtra', 'ownedGameIds'];
 
 function idsOf(profile, field) {
@@ -69,6 +83,47 @@ function loadTitles() {
     for (const r of new Function(src + '\nreturn ' + varName + ';')()) titles.set(String(r.id), r.title);
   }
   return titles;
+}
+
+// Contenders that are out now, the same test as isOutNow() in app/ledger-app.js.
+function outNowContenders() {
+  const src = fs.readFileSync(path.join(ROOT, 'data', 'contenders.js'), 'utf8');
+  const out = new Map();
+  for (const c of new Function(src + '\nreturn contenders;')()) {
+    if (c.migratedTo || /^Released/.test(c.window || '')) out.set(String(c.id), c.title);
+  }
+  return out;
+}
+
+// Moves replaced ids to their new id (an entry already under the new id wins), in place.
+function remapReplacedIds(profile) {
+  const moved = [];
+  for (const f of ID_FIELDS) {
+    const v = profile[f.key];
+    for (const [from, to] of Object.entries(REPLACED_IDS)) {
+      if (f.shape === 'list' && Array.isArray(v) && v.map(String).includes(from)) {
+        profile[f.key] = v.map(String).includes(to) ? v.filter(id => String(id) !== from)
+          : v.map(id => (String(id) === from ? to : id));
+        moved.push(f.label + ': ' + from + ' -> ' + to);
+      } else if (f.shape === 'keys' && v && typeof v === 'object' && from in v) {
+        if (!(to in v)) v[to] = v[from];
+        delete v[from];
+        moved.push(f.label + ': ' + from + ' -> ' + to);
+      }
+    }
+  }
+  return moved;
+}
+
+// Takes out-now contenders off the watchlist and renumbers the rest 1..n in order, in place.
+function tidyWatchlist(profile) {
+  const wl = profile.watchlist;
+  if (!wl || typeof wl !== 'object' || Array.isArray(wl)) return [];
+  const outNow = outNowContenders();
+  const dropped = Object.keys(wl).filter(id => outNow.has(id)).map(id => outNow.get(id) + ' [' + id + ']');
+  const kept = Object.keys(wl).filter(id => !outNow.has(id)).sort((a, b) => (Number(wl[a]) || 0) - (Number(wl[b]) || 0));
+  profile.watchlist = Object.fromEntries(kept.map((id, i) => [id, i + 1]));
+  return dropped;
 }
 
 function unknownIds(profile, titles) {
@@ -163,8 +218,13 @@ async function main() {
   }
   const got = fromCloud ? await profileFromCloud(positional[0] || DEFAULT_HANDLE) : profileFromFile(positional[0]);
   const profile = JSON.parse(JSON.stringify(got.profile));
-  // The app adds this to the copy it makes; the sample itself should not carry it.
-  delete profile.pkSampleOrigin;
+  for (const k of ACCOUNT_ONLY_FIELDS) delete profile[k];
+  const moved = remapReplacedIds(profile);
+  if (moved.length) console.log('Moved ' + moved.length + ' replaced id(s) to their corpus id:\n    ' + moved.join('\n    '));
+  const droppedFromWatchlist = tidyWatchlist(profile);
+  if (droppedFromWatchlist.length) {
+    console.log('Took ' + droppedFromWatchlist.length + ' released contender(s) off the watchlist:\n    ' + droppedFromWatchlist.join('\n    '));
+  }
 
   if (!TASTE_FIELDS.some(k => idsOf(profile, ID_FIELDS.find(f => f.key === k)).length)) {
     console.error('Refusing: this profile has nothing tiered or owned. That is what an empty or wiped account looks\n' +
