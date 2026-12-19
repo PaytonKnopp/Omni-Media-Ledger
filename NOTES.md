@@ -2461,3 +2461,20 @@ corpus books). Tiers kept the same members (Gold and Bronze reordered to match t
 Cosmic Horror picks and the watchlist did not change. As before, `t144` was mapped to `m2035` (keeping its
 "Owned" format) so Peaky Blinders: The Immortal Man stays in the sample, and `m160` and `b168`, which are
 not corpus titles, were left out with `--drop-unknown`.
+
+**2026-12-19.** Refreshed `data/pk-sample.js` from the latest profile export with
+`scripts/update-pk-sample.js`. Tiers: Dune: Part Three (`m2690`) joined Bronze. Owned: added Dune: Part
+Three (`m2690`, 4K), Westworld (`t11`, 4K), Annihilation (`b78`), The Man in the High Castle (`b510`),
+The Gods Themselves (`b519`), Childhood's End (`b338`), The Stories of Ray Bradbury (`b2339`) and
+Rendezvous with Rama (`b65`), all Paperback. Boosts: new creator boosts for Robert Eggers (+4) and,
+downward, James Cameron (-12), Ryan Coogler, Yorgos Lanthimos, Hideaki Anno, the Russos and J.J. Abrams
+(-8 each), and Terrence Malick, Dean DeBlois, Taichi Ishidate, Keiichirō Saitō, Takashi Yamazaki, Jordan
+Peele, James Gray, Terry Gilliam, Rian Johnson, Gareth Edwards, Brady Corbet, Bryan Fuller, Craig Mazin &
+Neil Druckmann, George Miller, Roman Polanski and Duncan Jones (-4 each); Alfonso Cuarón went from -1 to
+-9 and Sam Mendes from 6 to 2; Alex Garland's +8 was removed. New book-creator boosts of -4 for Victor
+Hugo, Madeline Miller and Virgil. Every boost name matches at least one corpus title. Gold, Silver,
+ratings, Cosmic Horror picks and the watchlist's seven upcoming picks did not change.
+The script now does the hand edits earlier refreshes needed: `t144` is in `RETIRED_WORK_IDS` (so the
+owner's own account moves it to `m2035` at boot too, and exports stop carrying it), `pkWatchlistSeen` is
+left out with `pkSampleOrigin`, and the released Dune: Part Three (`c02`), still first on the account's
+watchlist, is left off the sample's, which is renumbered.
