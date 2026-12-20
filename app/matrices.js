@@ -12,6 +12,9 @@
 // other place in ledger-app.js that reads or sets matrixOwnedOnly/matrixNavQ (the checkbox/search
 // handlers, scheduleURLSync, paramsToState, applyStateToStaticControls) keeps working unchanged.
 //
+// matrixMedium (the medium buttons) works the same way: ledger-app.js's click handler, URL sync
+// (mxMed) and restore read and set this file's single copy.
+//
 // renderMatrices() also reads the corpus, so it takes `ALL` as a parameter rather than closing
 // over it.
 'use strict';
@@ -23,60 +26,137 @@
 var MATRIX_TITLES=[];
 var matrixOwnedOnly=false;
 var matrixNavQ='';
-function matrixBlock(title,sub,arr,colFn,heads,fullCount){
+// Medium filter (the All / Movies / TV / Games / Books buttons above the brackets). Like "Owned
+// only", it narrows every bracket at once and leaves each bracket's own bar and order untouched, so
+// "Movies" shows the best films of each bracket, ranked 01, 02, ... among films. It is applied
+// before a bracket's row cap (Western and War show their top 24), so a medium still gets its own
+// top 24 rather than whatever of it survived the all-media top 24.
+var matrixMedium='all';
+var MATRIX_MEDIA={movie:['film','films'],tv:['TV series','TV series'],game:['game','games'],book:['book','books']};
+function matrixMediumValid(m){return m==='all'||Object.prototype.hasOwnProperty.call(MATRIX_MEDIA,m);}
+// Who a bracket's rows can be: a bracket with `kinds` only ranks those media, and says so when the
+// medium filter asks for another one, instead of showing an empty panel as if nothing qualified.
+function matrixPool(b){
+ return b.arr.filter(function(x){
+  return (!b.kinds||b.kinds.indexOf(x.kind)>=0)&&(matrixMedium==='all'||x.kind===matrixMedium)&&(!matrixOwnedOnly||x.owned);});
+}
+function matrixApplies(b){return matrixMedium==='all'||!b.kinds||b.kinds.indexOf(matrixMedium)>=0;}
+function matrixBlock(b){
+ var title=b.title;
  if(MATRIX_TITLES.indexOf(title)<0)MATRIX_TITLES.push(title);
- var shown=matrixOwnedOnly?arr.filter(function(x){return x.owned;}):arr;
- var capped=!matrixOwnedOnly&&fullCount>arr.length;
- var countLabel=shown.length+(matrixOwnedOnly?' owned':capped?' of '+fullCount+' qualify':' qualify');
- return '<div class="panel overflow-hidden fade-in" id="mx-'+slugify(title)+'"><div class="px-4 pt-4 pb-3 border-b border-slate-800/70">'
- +'<div class="flex items-baseline justify-between gap-2"><h3 class="text-[12px] font-bold tracking-[.14em] text-slate-100 uppercase">'+title+'</h3><span class="chip">'+countLabel+'</span></div>'
- +'<p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">'+sub+'</p>'
- +'<div class="flex flex-wrap justify-end gap-2 sm:gap-2.5 mt-2.5">'+heads.map(h=>'<span class="lbl w-14 sm:w-24 text-right">'+h+'</span>').join('')+'</div></div>'
- +'<div class="matrixScroll max-h-[460px] overflow-y-auto">'+(shown.length?shown.map((it,i)=>matrixRow(it,i,colFn(it))).join(''):'<div class="px-4 py-6 text-center text-slate-500 text-[12px]">None of these are in your collection yet.</div>')+'</div></div>';
+ var applies=matrixApplies(b);
+ var pool=applies?matrixPool(b):[];
+ var shown=b.cap?pool.slice(0,b.cap):pool;
+ b.empty=!shown.length;
+ var med=matrixMedium==='all'?null:MATRIX_MEDIA[matrixMedium];
+ var noun=(matrixOwnedOnly?'owned':'')+(med?(matrixOwnedOnly?' ':'')+med[shown.length===1&&pool.length===1?0:1]:'');
+ var num=pool.length>shown.length?shown.length+' of '+pool.length:String(shown.length);
+ var countLabel=!applies?'n/a':num+' '+(noun||'qualify');
+ // The jump-to pills repeat the count; with a medium picked the note above already names it, so a
+ // pill carries just the number ("24 of 64"), which keeps the longest bracket names on one line.
+ var navLabel=!applies?'n/a':med?num:countLabel;
+ var empty;
+ if(!applies)empty='Doesn’t apply to '+med[1]+' — '+b.na+'.';
+ else if(matrixOwnedOnly)empty=med?'None of your owned '+med[1]+' are in this bracket yet.':'None of these are in your collection yet.';
+ else{
+  empty='No '+(med?med[1]:'works')+' reach this bracket’s bar yet.';
+  // Say how close the medium gets, so an empty bracket explains itself: books' scores on several
+  // indices top out below bars that were set across every medium (Performance peaks near 81).
+  if(med&&b.min&&!matrixOwnedOnly){
+   var key=b.min[0],best=0;
+   b.corpus.forEach(function(x){if(x.kind===matrixMedium&&x[key]>best)best=x[key];});
+   if(best>0)empty='No '+med[1]+' clear this bracket’s bar of '+b.min[1]+' yet — the closest scores '+best+'.';
+  }
+ }
+ return '<div class="panel overflow-hidden fade-in'+(shown.length?'':' mxEmpty')+'" id="mx-'+slugify(title)+'" data-count="'+shown.length+'" data-nav="'+navLabel+'"><div class="px-4 pt-4 pb-3 border-b border-slate-800/70">'
+ +'<div class="flex items-baseline justify-between gap-2"><h3 class="text-[12px] font-bold tracking-[.14em] text-slate-100 uppercase">'+title+'</h3><span class="chip'+(med&&shown.length?' mxMedChip':'')+'"'+(med&&shown.length?' style="--mc:'+KM[matrixMedium].c+'"':'')+'>'+countLabel+'</span></div>'
+ +'<p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">'+b.sub+'</p>'
+ +(shown.length?'<div class="flex flex-wrap justify-end gap-2 sm:gap-2.5 mt-2.5">'+b.heads.map(h=>'<span class="lbl w-14 sm:w-24 text-right">'+h+'</span>').join('')+'</div>':'')+'</div>'
+ +(shown.length?'<div class="matrixScroll max-h-[460px] overflow-y-auto">'+shown.map((it,i)=>matrixRow(it,i,b.cols(it))).join('')+'</div>':'<div class="mxEmptyMsg px-4 py-5 text-center text-slate-500 text-[12px]">'+empty+'</div>')+'</div>';
 }
 function renderMatrixNav($){
  var el=$('#matrixNav');if(!el)return;
  var q=(matrixNavQ||'').trim().toLowerCase();
  var titles=q?MATRIX_TITLES.filter(function(t){return t.toLowerCase().indexOf(q)>=0;}):MATRIX_TITLES;
+ var tint=matrixMedium!=='all'?KM[matrixMedium].c:matrixOwnedOnly?'#34d399':'';
  el.innerHTML=titles.length?titles.map(function(t){var label=t.replace(/&amp;/g,'&').replace(/&ge;/g,'≥').replace(/&le;/g,'≤');
-  var slug=slugify(t);var panel=document.getElementById('mx-'+slug);var chip=panel?panel.querySelector('.chip'):null;var countLabel=chip?chip.textContent:'';
-  return '<a href="#mx-'+slug+'" class="matrixNavLink text-[10.5px] px-2.5 py-1 rounded-lg border border-slate-700 text-slate-400 hover:border-indigo-500 hover:text-indigo-300 transition-colors whitespace-nowrap flex items-center gap-1.5" data-anchor="mx-'+slug+'">'+label+(countLabel?'<span class="text-slate-600">·</span><span class="tabular-nums'+(matrixOwnedOnly?' text-emerald-400':'')+'">'+countLabel+'</span>':'')+'</a>';}).join('')
+  var slug=slugify(t);var panel=document.getElementById('mx-'+slug);var countLabel=panel?panel.dataset.nav||'':'';
+  var none=panel&&panel.dataset.count==='0';
+  return '<a href="#mx-'+slug+'" class="matrixNavLink'+(none?' mxNavNone':'')+' text-[10.5px] px-2.5 py-1 rounded-lg border border-slate-700 text-slate-400 hover:border-indigo-500 hover:text-indigo-300 transition-colors whitespace-nowrap flex items-center gap-1.5" data-anchor="mx-'+slug+'">'+label+(countLabel?'<span class="text-slate-600">·</span><span class="tabular-nums"'+(tint&&!none?' style="color:'+tint+'"':'')+'>'+countLabel+'</span>':'')+'</a>';}).join('')
   :'<div class="text-[11px] text-slate-500 px-1 py-1">No brackets match “'+esc(q)+'”.</div>';
+}
+// The medium buttons are static markup (index.html); each render re-marks the active one and
+// refreshes its count: how many different works of that medium make at least one bracket, under
+// the current "Owned only" setting -- so a medium with nothing to show reads 0 before it is picked.
+function syncMatrixMediumSeg($,$$,brackets){
+ var seen={all:new Set(),movie:new Set(),tv:new Set(),game:new Set(),book:new Set()};
+ brackets.forEach(function(b){b.arr.forEach(function(x){
+  if(b.kinds&&b.kinds.indexOf(x.kind)<0)return;if(matrixOwnedOnly&&!x.owned)return;
+  if(seen[x.kind])seen[x.kind].add(x.id);seen.all.add(x.id);});});
+ $$('#matrixMedSeg button[data-mx]').forEach(function(btn){
+  var m=btn.dataset.mx,on=m===matrixMedium,n=seen[m]?seen[m].size:0;
+  btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on?'true':'false');
+  var c=btn.querySelector('.mxMedCount');if(c)c.textContent=n.toLocaleString();
+  var what=m==='all'?(n===1?'work':'works'):MATRIX_MEDIA[m][n===1?0:1];
+  btn.title=n.toLocaleString()+' '+(matrixOwnedOnly?'owned ':'')+what+' in at least one bracket';
+ });
 }
 function renderMatrices(ALL,$,$$){
  MATRIX_TITLES=[];
- const ref=ALL.filter(x=>x.kind!=='game'&&x.fid[0][1]>=94&&x.fid[1][1]>=90).sort((a,b)=>(b.fid[0][1]+b.fid[1][1]+b.fid[2][1])-(a.fid[0][1]+a.fid[1][1]+a.fid[2][1]));
+ if(!matrixMediumValid(matrixMedium))matrixMedium='all';
+ // One bracket: its rows (every work over the bar, best first), the bars each row shows, and
+ // optionally `cap` (rows shown, after the medium/owned filters), `kinds` + `na` (the media it
+ // ranks, and why it does not apply to the rest) and `min` (its index and bar, for the empty note).
+ function D(title,sub,arr,cols,heads,opts){return Object.assign({title:title,sub:sub,arr:arr,cols:cols,heads:heads,corpus:ALL},opts||{});}
+ // Films & series only, as its subtitle says: a book's fid slots hold prose craft and idea density,
+ // and a game's engine and art direction, so neither is a disc transfer or an object-audio mix.
+ const ref=ALL.filter(x=>(x.kind==='movie'||x.kind==='tv')&&x.fid[0][1]>=94&&x.fid[1][1]>=90).sort((a,b)=>(b.fid[0][1]+b.fid[1][1]+b.fid[2][1])-(a.fid[0][1]+a.fid[1][1]+a.fid[2][1]));
  const dread=ALL.filter(x=>x.dread>=90).sort((a,b)=>b.dread-a.dread);
  const myst=ALL.filter(x=>x.myst>=90).sort((a,b)=>b.myst-a.myst);
  const eldritch=ALL.filter(x=>x.ch>=78).sort((a,b)=>(b.ch-a.ch)||(b.dread-a.dread));
  const western=ALL.filter(x=>x.fam.indexOf('Western')>=0).sort((a,b)=>(b.gm-a.gm)||(b.ovr-a.ovr));
  const war=ALL.filter(x=>x.fam.indexOf('War')>=0).sort((a,b)=>(b.gm-a.gm)||(b.ovr-a.ovr));
- $('#matrixWrap').innerHTML=
+ const brackets=[
   // Reference Matrices' brackets are listed alphabetically by title (icon/emoji ignored) so
   // they're easy to scan in order, both in this DOM/nav-building sequence and in the jump-to-
   // bracket pill nav that reads MATRIX_TITLES in this same push order (see matrixBlock/renderMatrixNav).
-  matrixBlock('📀 4K Physical UHD Reference Tier','Disc-pushing transfers and object-audio mixes for calibrated HDR rigs. Films &amp; series with Transfer &ge; 94 and Audio &ge; 90.',ref,it=>[[it.fid[0][1],'#818cf8'],[it.fid[1][1],'#7dd3fc'],[it.fid[2][1],'#c4b5fd']],['Transfer','Audio','Cinema'])
-  +matrixBlock('🎨 Aesthetic Beauty','Sheer visual/production beauty — the works most striking to simply look at. Beauty index ≥ 84.',ALL.filter(x=>x.beauty>=84).sort((a,b)=>(b.beauty-a.beauty)||(b.crit-a.crit)),it=>[[it.beauty,'#fda4af'],[it.crit,'#94a3b8']],['Beauty','Critic'])
-  +matrixBlock('🕳 Atmospheric Isolation &amp; Cosmic Dread','High-tension slow-burns across every medium. Dread / Immersion Index &ge; 90.',dread,it=>[[it.dread,'#fb7185'],[it.tech,'#818cf8']],['Dread','Tech'])
-  +matrixBlock('🤠 Best Western &amp; Frontier','Gunfighters, open ranges, dark Americana and the closing of the frontier — ranked by match. Western family, top of the bracket.',western.slice(0,24),it=>[[it.gm,'#d97706'],[it.ovr,'#94a3b8']],['Match','Overall'],western.length)
-  +matrixBlock('🎭 Bravura Performances','Career-defining acting and voice work — the roles that carry their whole piece. Performance index ≥ 88.',ALL.filter(x=>x.perf>=88).sort((a,b)=>b.perf-a.perf),it=>[[it.perf,'#f472b6'],[it.crit,'#94a3b8']],['Perf','Critic'])
-  +matrixBlock('😴 Comfort &amp; Warmth','Rainy-Sunday companions — the cozy, humane, restorative works to return to. Comfort index ≥ 74.',ALL.filter(x=>x.cozy>=74).sort((a,b)=>b.cozy-a.cozy),it=>[[it.cozy,'#fbbf24'],[it.aud,'#94a3b8']],['Comfort','Audience'])
-  +matrixBlock('🌌 Cosmic Awe &amp; Sense of Wonder','Vastness, transcendence, the sublime — works that make you feel small before something immense. Awe index ≥ 88.',ALL.filter(x=>x.awe>=88).sort((a,b)=>b.awe-a.awe),it=>[[it.awe,'#38bdf8'],[it.myst,'#34d399']],['Awe','Mind'])
-  +matrixBlock('◉ Eldritch Cosmic Horror Canon','The void looks back: indifferent universes, unknowable entities, sanity under siege. Cosmic Horror Index &ge; 78 — anchored to your declared canon.',eldritch,it=>[[it.ch,'#c084fc'],[it.dread,'#fb7185']],['Mind','Critic'])
-  +matrixBlock('🔁 Endlessly Rewatchable','Comfort-food favorites you would happily return to any night — low-friction, high-reward. Rewatchability index ≥ 78.',ALL.filter(x=>x.rewatch>=78).sort((a,b)=>(b.rewatch-a.rewatch)||(b.aud-a.aud)),it=>[[it.rewatch,'#5eead4'],[it.aud,'#94a3b8']],['Rewatch','Audience'])
-  +matrixBlock('⚡ Genuine Shock &amp; The Twist','Gut-punch reveals and moments that rewrite everything before them. Shock index ≥ 80.',ALL.filter(x=>x.shock>=80).sort((a,b)=>b.shock-a.shock),it=>[[it.shock,'#fb923c'],[it.crit,'#94a3b8']],['Shock','Critic'])
-  +matrixBlock('🫂 Genuine Warmth &amp; Humanity','The tender, generous, deeply humane works — kindness rendered with real craft. Warmth index ≥ 78.',ALL.filter(x=>x.warmth>=78).sort((a,b)=>(b.warmth-a.warmth)||(b.aud-a.aud)),it=>[[it.warmth,'#fdba74'],[it.aud,'#94a3b8']],['Warmth','Audience'])
-  +matrixBlock('🌍 Grounded &amp; Realistic','Life as it is, not stylized — plausible situations and real-world stakes, no genre gloss. Realism index ≥ 80.',ALL.filter(x=>x.real>=80).sort((a,b)=>(b.real-a.real)||(b.crit-a.crit)),it=>[[it.real,'#d4d4d8'],[it.crit,'#94a3b8']],['Real','Critic'])
-  +matrixBlock('⚛ Hard Science &amp; Big Ideas','Rigorous, idea-dense works — physics, cosmology, deep systems, real intellectual heft. Scientific index ≥ 80.',ALL.filter(x=>x.sci>=80).sort((a,b)=>b.sci-a.sci),it=>[[it.sci,'#22d3ee'],[it.myst,'#34d399']],['Science','Mind'])
-  +matrixBlock('🏛 Historical Weight &amp; True Stories','Meticulously grounded history — the real events, rendered with rigor. Historical-accuracy index ≥ 72.',ALL.filter(x=>x.hist>=72).sort((a,b)=>b.hist-a.hist),it=>[[it.hist,'#a3e635'],[it.real,'#86efac']],['History','Real'])
-  +matrixBlock('🗿 Iconic &amp; Culture-Defining','The landmarks — works that shaped the medium and lodged in the collective memory. Iconic index ≥ 84.',ALL.filter(x=>x.icon>=84).sort((a,b)=>(b.icon-a.icon)||(b.crit-a.crit)),it=>[[it.icon,'#fcd34d'],[it.crit,'#94a3b8']],['Iconic','Critic'])
-  +matrixBlock('🧩 Mind-Bending Puzzles &amp; Ontological Mysteries','Structural labyrinths, recursive timelines, bottomless systems. Complexity &ge; 90.',myst,it=>[[it.myst,'#34d399'],[it.crit,'#94a3b8']],['Mind','Critic'])
-  +matrixBlock('🌀 Reality-Bending &amp; Surreal','Dream logic, unreliable realities, the floor dropping out — works that warp perception. Reality-warp index ≥ 82.',ALL.filter(x=>x.reality>=82).sort((a,b)=>b.reality-a.reality),it=>[[it.reality,'#a78bfa'],[it.myst,'#34d399']],['Warp','Mind'])
-  +matrixBlock('💀 Scariest — Pure Horror','Dread made physical — the works that get under your skin and stay there. Scare index ≥ 82.',ALL.filter(x=>x.scary>=82).sort((a,b)=>b.scary-a.scary),it=>[[it.scary,'#f87171'],[it.dread,'#fb7185']],['Scare','Dread'])
-  +matrixBlock('♫ Soundtrack &amp; Audio Hall','Reference scores and sound design — the works that justify the speakers. Soundtrack index &ge; 90.',ALL.filter(x=>x.snd>=90&&idxApplies(x,'snd')).sort((a,b)=>b.snd-a.snd),it=>[[it.snd,'#7dd3fc'],[it.ref,'#818cf8']],['Audio','4K'])
-  +matrixBlock('💧 Tearjerker &amp; Emotional Gut-Punch','Bring tissues — the most devastating, moving works across every medium. Emotional index ≥ 86.',ALL.filter(x=>x.emo>=86).sort((a,b)=>b.emo-a.emo),it=>[[it.emo,'#f0abfc'],[it.crit,'#94a3b8']],['Emotion','Critic'])
-  +matrixBlock('⚔ War &amp; Valor','The chaos, cost and brotherhood of combat — from the trenches to the beaches. War family, ranked by match.',war.slice(0,24),it=>[[it.gm,'#a3a3a3'],[it.real,'#86efac']],['Match','Real'],war.length)
-  +matrixBlock('😀 Wit &amp; Comedy Peak','The sharpest, funniest works across every medium — satire, farce, and perfect timing. Comedy index ≥ 74.',ALL.filter(x=>x.funny>=74).sort((a,b)=>b.funny-a.funny),it=>[[it.funny,'#fde047'],[it.aud,'#94a3b8']],['Funny','Audience']);
+  D('📀 4K Physical UHD Reference Tier','Disc-pushing transfers and object-audio mixes for calibrated HDR rigs. Films &amp; series with Transfer &ge; 94 and Audio &ge; 90.',ref,it=>[[it.fid[0][1],'#818cf8'],[it.fid[1][1],'#7dd3fc'],[it.fid[2][1],'#c4b5fd']],['Transfer','Audio','Cinema'],{kinds:['movie','tv'],na:'it ranks disc transfers and object-audio mixes, which only films and series have'})
+  ,D('🎨 Aesthetic Beauty','Sheer visual/production beauty — the works most striking to simply look at. Beauty index ≥ 84.',ALL.filter(x=>x.beauty>=84).sort((a,b)=>(b.beauty-a.beauty)||(b.crit-a.crit)),it=>[[it.beauty,'#fda4af'],[it.crit,'#94a3b8']],['Beauty','Critic'],{min:['beauty',84]})
+  ,D('🕳 Atmospheric Isolation &amp; Cosmic Dread','High-tension slow-burns across every medium. Dread / Immersion Index &ge; 90.',dread,it=>[[it.dread,'#fb7185'],[it.tech,'#818cf8']],['Dread','Tech'],{min:['dread',90]})
+  ,D('🤠 Best Western &amp; Frontier','Gunfighters, open ranges, dark Americana and the closing of the frontier — ranked by match. Western family, top of the bracket.',western,it=>[[it.gm,'#d97706'],[it.ovr,'#94a3b8']],['Match','Overall'],{cap:24})
+  ,D('🎭 Bravura Performances','Career-defining acting and voice work — the roles that carry their whole piece. Performance index ≥ 88.',ALL.filter(x=>x.perf>=88).sort((a,b)=>b.perf-a.perf),it=>[[it.perf,'#f472b6'],[it.crit,'#94a3b8']],['Perf','Critic'],{min:['perf',88]})
+  ,D('😴 Comfort &amp; Warmth','Rainy-Sunday companions — the cozy, humane, restorative works to return to. Comfort index ≥ 74.',ALL.filter(x=>x.cozy>=74).sort((a,b)=>b.cozy-a.cozy),it=>[[it.cozy,'#fbbf24'],[it.aud,'#94a3b8']],['Comfort','Audience'],{min:['cozy',74]})
+  ,D('🌌 Cosmic Awe &amp; Sense of Wonder','Vastness, transcendence, the sublime — works that make you feel small before something immense. Awe index ≥ 88.',ALL.filter(x=>x.awe>=88).sort((a,b)=>b.awe-a.awe),it=>[[it.awe,'#38bdf8'],[it.myst,'#34d399']],['Awe','Mind'],{min:['awe',88]})
+  ,D('◉ Eldritch Cosmic Horror Canon','The void looks back: indifferent universes, unknowable entities, sanity under siege. Cosmic Horror Index &ge; 78 — anchored to your declared canon.',eldritch,it=>[[it.ch,'#c084fc'],[it.dread,'#fb7185']],['Mind','Critic'],{min:['ch',78]})
+  ,D('🔁 Endlessly Rewatchable','Comfort-food favorites you would happily return to any night — low-friction, high-reward. Rewatchability index ≥ 78.',ALL.filter(x=>x.rewatch>=78).sort((a,b)=>(b.rewatch-a.rewatch)||(b.aud-a.aud)),it=>[[it.rewatch,'#5eead4'],[it.aud,'#94a3b8']],['Rewatch','Audience'],{min:['rewatch',78]})
+  ,D('⚡ Genuine Shock &amp; The Twist','Gut-punch reveals and moments that rewrite everything before them. Shock index ≥ 80.',ALL.filter(x=>x.shock>=80).sort((a,b)=>b.shock-a.shock),it=>[[it.shock,'#fb923c'],[it.crit,'#94a3b8']],['Shock','Critic'],{min:['shock',80]})
+  ,D('🫂 Genuine Warmth &amp; Humanity','The tender, generous, deeply humane works — kindness rendered with real craft. Warmth index ≥ 78.',ALL.filter(x=>x.warmth>=78).sort((a,b)=>(b.warmth-a.warmth)||(b.aud-a.aud)),it=>[[it.warmth,'#fdba74'],[it.aud,'#94a3b8']],['Warmth','Audience'],{min:['warmth',78]})
+  ,D('🌍 Grounded &amp; Realistic','Life as it is, not stylized — plausible situations and real-world stakes, no genre gloss. Realism index ≥ 80.',ALL.filter(x=>x.real>=80).sort((a,b)=>(b.real-a.real)||(b.crit-a.crit)),it=>[[it.real,'#d4d4d8'],[it.crit,'#94a3b8']],['Real','Critic'],{min:['real',80]})
+  ,D('⚛ Hard Science &amp; Big Ideas','Rigorous, idea-dense works — physics, cosmology, deep systems, real intellectual heft. Scientific index ≥ 80.',ALL.filter(x=>x.sci>=80).sort((a,b)=>b.sci-a.sci),it=>[[it.sci,'#22d3ee'],[it.myst,'#34d399']],['Science','Mind'],{min:['sci',80]})
+  ,D('🏛 Historical Weight &amp; True Stories','Meticulously grounded history — the real events, rendered with rigor. Historical-accuracy index ≥ 72.',ALL.filter(x=>x.hist>=72).sort((a,b)=>b.hist-a.hist),it=>[[it.hist,'#a3e635'],[it.real,'#86efac']],['History','Real'],{min:['hist',72]})
+  ,D('🗿 Iconic &amp; Culture-Defining','The landmarks — works that shaped the medium and lodged in the collective memory. Iconic index ≥ 84.',ALL.filter(x=>x.icon>=84).sort((a,b)=>(b.icon-a.icon)||(b.crit-a.crit)),it=>[[it.icon,'#fcd34d'],[it.crit,'#94a3b8']],['Iconic','Critic'],{min:['icon',84]})
+  ,D('🧩 Mind-Bending Puzzles &amp; Ontological Mysteries','Structural labyrinths, recursive timelines, bottomless systems. Complexity &ge; 90.',myst,it=>[[it.myst,'#34d399'],[it.crit,'#94a3b8']],['Mind','Critic'],{min:['myst',90]})
+  ,D('🌀 Reality-Bending &amp; Surreal','Dream logic, unreliable realities, the floor dropping out — works that warp perception. Reality-warp index ≥ 82.',ALL.filter(x=>x.reality>=82).sort((a,b)=>b.reality-a.reality),it=>[[it.reality,'#a78bfa'],[it.myst,'#34d399']],['Warp','Mind'],{min:['reality',82]})
+  ,D('💀 Scariest — Pure Horror','Dread made physical — the works that get under your skin and stay there. Scare index ≥ 82.',ALL.filter(x=>x.scary>=82).sort((a,b)=>b.scary-a.scary),it=>[[it.scary,'#f87171'],[it.dread,'#fb7185']],['Scare','Dread'],{min:['scary',82]})
+  ,D('♫ Soundtrack &amp; Audio Hall','Reference scores and sound design — the works that justify the speakers. Soundtrack index &ge; 90.',ALL.filter(x=>x.snd>=90&&idxApplies(x,'snd')).sort((a,b)=>b.snd-a.snd),it=>[[it.snd,'#7dd3fc'],[it.ref,'#818cf8']],['Audio','4K'],{kinds:['movie','tv','game'],na:'a book has no score or sound mix to rank',min:['snd',90]})
+  ,D('💧 Tearjerker &amp; Emotional Gut-Punch','Bring tissues — the most devastating, moving works across every medium. Emotional index ≥ 86.',ALL.filter(x=>x.emo>=86).sort((a,b)=>b.emo-a.emo),it=>[[it.emo,'#f0abfc'],[it.crit,'#94a3b8']],['Emotion','Critic'],{min:['emo',86]})
+  ,D('⚔ War &amp; Valor','The chaos, cost and brotherhood of combat — from the trenches to the beaches. War family, ranked by match.',war,it=>[[it.gm,'#a3a3a3'],[it.real,'#86efac']],['Match','Real'],{cap:24})
+  ,D('😀 Wit &amp; Comedy Peak','The sharpest, funniest works across every medium — satire, farce, and perfect timing. Comedy index ≥ 74.',ALL.filter(x=>x.funny>=74).sort((a,b)=>b.funny-a.funny),it=>[[it.funny,'#fde047'],[it.aud,'#94a3b8']],['Funny','Audience'],{min:['funny',74]})];
+ // Brackets with nothing to show under the current filters (4K Reference for books, say) go after
+ // the ones that do, still alphabetical within each group, so a medium's results are never broken up
+ // by "none here" panels. The jump-to nav keeps the alphabetical order, with those pills dimmed.
+ var html=brackets.map(function(b){return {h:matrixBlock(b),empty:b.empty};});
+ $('#matrixWrap').innerHTML=html.filter(function(o){return !o.empty;}).concat(html.filter(function(o){return o.empty;})).map(function(o){return o.h;}).join('');
+ syncMatrixMediumSeg($,$$,brackets);
+ var note=$('#matrixMedNote');
+ if(note){
+  if(matrixMedium==='all')note.innerHTML='';
+  else{
+   var withAny=brackets.filter(function(b){return matrixApplies(b)&&matrixPool(b).length>0;}).length;
+   note.innerHTML='Each bracket ranked among '+(matrixOwnedOnly?'your owned ':'')+'<b>'+MATRIX_MEDIA[matrixMedium][1]+'</b> only · '
+    +(withAny===brackets.length?'all '+brackets.length+' brackets have some':withAny+' of '+brackets.length+' brackets have some');
+  }
+ }
  renderMatrixNav($);
  var q=(matrixNavQ||'').trim().toLowerCase();
  if(q){$$('#matrixWrap > .panel').forEach(function(p){var h3=p.querySelector('h3');var match=h3&&h3.textContent.toLowerCase().indexOf(q)>=0;p.classList.toggle('hidden',!match);});}
