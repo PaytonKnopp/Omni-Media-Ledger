@@ -3666,6 +3666,7 @@ function stateToParams(){
  if(typeof contSearchQ!=='undefined'&&contSearchQ)p.set('contQ',contSearchQ);
  if(typeof matrixOwnedOnly!=='undefined'&&matrixOwnedOnly)p.set('mxOwned','1');
  if(typeof matrixNavQ!=='undefined'&&matrixNavQ)p.set('mxQ',matrixNavQ);
+ if(typeof matrixMedium!=='undefined'&&matrixMedium!=='all')p.set('mxMed',matrixMedium);
  if(typeof bubbleMinScore!=='undefined'&&bubbleMinScore>0)p.set('bMin',bubbleMinScore);
  if(typeof tlMedium!=='undefined'&&tlMedium!=='all')p.set('tlMed',tlMedium);
  return p;
@@ -3734,6 +3735,7 @@ function paramsToState(p,s){
   if(p.has('contQ')&&typeof contSearchQ!=='undefined')contSearchQ=p.get('contQ');
   if(p.has('mxOwned')&&typeof matrixOwnedOnly!=='undefined')matrixOwnedOnly=p.get('mxOwned')==='1';
   if(p.has('mxQ')&&typeof matrixNavQ!=='undefined')matrixNavQ=p.get('mxQ');
+  if(p.has('mxMed')&&typeof matrixMedium!=='undefined')matrixMedium=matrixMediumValid(p.get('mxMed'))?p.get('mxMed'):'all';
   if(p.has('bMin')&&typeof bubbleMinScore!=='undefined')bubbleMinScore=+p.get('bMin')||0;
   if(p.has('tlMed')&&typeof tlMedium!=='undefined')tlMedium=p.get('tlMed');
   return p.get('view')||null;
@@ -6046,8 +6048,9 @@ function renderHeadStats(){
 }
 renderHeadStats();
 (function(){var lc=$('#luCount');if(lc){var m=ALL.filter(function(x){return x.kind==='movie'}).length,t=ALL.filter(function(x){return x.kind==='tv'}).length,g=ALL.filter(function(x){return x.kind==='game'}).length,b=ALL.filter(function(x){return x.kind==='book'}).length;lc.textContent=ALL.length+' works · '+m+' films / '+t+' series / '+g+' games / '+b+' books';}})();
-var mi=$('#matrixIntro');if(mi)mi.textContent='Elite specialized brackets computed across the full '+ALL.length.toLocaleString()+'-work corpus (Global Controller filters intentionally ignored here so brackets stay canonical). Hover rows for full credits.';
+var mi=$('#matrixIntro');if(mi)mi.textContent='Elite specialized brackets computed across the full '+ALL.length.toLocaleString()+'-work corpus (Global Controller filters intentionally ignored here so brackets stay canonical). Pick a medium to see the best of each bracket in just that medium, or narrow to what you own. Hover rows for full credits.';
 on('#matrixOwnedOnly','change',e=>{matrixOwnedOnly=e.target.checked;renderMatrices(ALL,$,$$);scheduleURLSync();});
+on('#matrixMedSeg','click',e=>{const b=e.target.closest('button[data-mx]');if(!b||b.dataset.mx===matrixMedium)return;matrixMedium=b.dataset.mx;renderMatrices(ALL,$,$$);scheduleURLSync();});
 var matrixNavSearchT=null;
 on('#matrixNavSearch','input',e=>{clearTimeout(matrixNavSearchT);const v=e.target.value;matrixNavSearchT=setTimeout(()=>{matrixNavQ=v;renderMatrices(ALL,$,$$);scheduleURLSync();},120);});
 on('#matrixNav','click',e=>{const a=e.target.closest('.matrixNavLink');if(!a)return;e.preventDefault();const el=document.getElementById(a.dataset.anchor);if(el)jumpToMatrixSection(el);});

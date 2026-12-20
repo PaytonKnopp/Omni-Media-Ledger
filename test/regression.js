@@ -3245,6 +3245,44 @@ async function runTabFiltersFlow(browser, file) {
   await page.click('#matrixOwnedOnly');
   await settle(page);
 
+  // Medium filter: "Movies" leaves only films in every bracket, ranks restart at 01 among films, a
+  // capped bracket (Western, top 24) still fills with films rather than whatever films were in the
+  // all-media top 24, a bracket that cannot hold a medium says so, and the choice rides in the URL.
+  const westernAll = await page.evaluate(() => document.querySelector('#mx-' + slugify('🤠 Best Western &amp; Frontier') + ' .chip').textContent);
+  await page.click('#matrixMedSeg button[data-mx="movie"]');
+  await settle(page);
+  const mxMovies = await page.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('#matrixWrap .goatJump'));
+    const western = document.getElementById('mx-' + slugify('🤠 Best Western &amp; Frontier'));
+    const filmsInWestern = ALL.filter(x => x.kind === 'movie' && x.fam.indexOf('Western') >= 0).length;
+    return {
+      rows: rows.length, allFilms: rows.every(r => r.dataset.kind === 'movie'),
+      firstRank: document.querySelector('#matrixWrap .panel .goatJump span').textContent,
+      westernRows: western.querySelectorAll('.goatJump').length, westernWant: Math.min(24, filmsInWestern),
+      pressed: document.querySelector('#matrixMedSeg button[data-mx="movie"]').getAttribute('aria-pressed'),
+      count: +document.querySelector('#matrixMedSeg button[data-mx="movie"] .mxMedCount').textContent.replace(/,/g, ''),
+      url: location.search,
+    };
+  });
+  check('Matrices medium filter: "Movies" leaves only films in every bracket', mxMovies.rows > 0 && mxMovies.allFilms, JSON.stringify(mxMovies));
+  check('Matrices medium filter: ranks restart at 01 among films', mxMovies.firstRank === '01');
+  check('Matrices medium filter: a capped bracket fills its top 24 from films alone', mxMovies.westernRows === mxMovies.westernWant, JSON.stringify(mxMovies));
+  check('Matrices medium filter: the picked button is pressed and counts its works', mxMovies.pressed === 'true' && mxMovies.count > 0);
+  await readWhen(page, () => /mxMed=movie/.test(location.search));
+  check('Matrices medium filter is kept in the URL', /mxMed=movie/.test(await page.evaluate(() => location.search)));
+  await page.click('#matrixMedSeg button[data-mx="book"]');
+  await settle(page);
+  const mxBooks4k = await page.evaluate(() => {
+    const p = document.getElementById('mx-' + slugify('📀 4K Physical UHD Reference Tier'));
+    return { rows: p.querySelectorAll('.goatJump').length, msg: (p.querySelector('.mxEmptyMsg') || {}).textContent || '', last: document.querySelector('#matrixWrap > .panel:last-child').classList.contains('mxEmpty') };
+  });
+  check('Matrices medium filter: 4K Reference says it does not apply to books', mxBooks4k.rows === 0 && /apply to books/.test(mxBooks4k.msg), JSON.stringify(mxBooks4k));
+  check('Matrices medium filter: empty brackets sit after the ones with results', mxBooks4k.last);
+  await page.click('#matrixMedSeg button[data-mx="all"]');
+  await settle(page);
+  const westernBack = await page.evaluate(() => document.querySelector('#mx-' + slugify('🤠 Best Western &amp; Frontier') + ' .chip').textContent);
+  check('Matrices medium filter: "All" brings every medium back', westernBack === westernAll && !/mxMed=/.test(await page.evaluate(() => location.search)), westernBack + ' vs ' + westernAll);
+
   // Visualization Suite: bubble min-score filters, and the decade chart includes all 4 media kinds.
   await goto('viz');
   await settle(page);
