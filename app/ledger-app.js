@@ -1348,7 +1348,7 @@ function updateRadar(){if(!CH.radar)return;
 }
 
 /* ===================== VIEW 4 · REFERENCE MATRICES ===================== */
-// MATRIX_TITLES/matrixOwnedOnly/matrixNavQ and matrixBlock/renderMatrixNav/renderMatrices now
+// MATRIX_TITLES/matrixOwn/matrixNavQ and matrixBlock/renderMatrixNav/renderMatrices now
 // live in app/matrices.js (they take state/ALL/$/$$ as explicit parameters, per ARCHITECTURE.md
 // "Known limits"). Every call below now passes them in.
 
@@ -3664,7 +3664,7 @@ function stateToParams(){
  if(typeof contMedium!=='undefined'&&contMedium!=='all')p.set('contMed',contMedium);
  if(typeof contSort!=='undefined'&&contSort!=='foryou')p.set('contSort',contSort);
  if(typeof contSearchQ!=='undefined'&&contSearchQ)p.set('contQ',contSearchQ);
- if(typeof matrixOwnedOnly!=='undefined'&&matrixOwnedOnly)p.set('mxOwned','1');
+ if(typeof matrixOwn!=='undefined'&&matrixOwn!=='all')p.set('mxOwn',matrixOwn);
  if(typeof matrixNavQ!=='undefined'&&matrixNavQ)p.set('mxQ',matrixNavQ);
  if(typeof matrixMedium!=='undefined'&&matrixMedium!=='all')p.set('mxMed',matrixMedium);
  if(typeof bubbleMinScore!=='undefined'&&bubbleMinScore>0)p.set('bMin',bubbleMinScore);
@@ -3733,7 +3733,8 @@ function paramsToState(p,s){
   if(p.has('contMed')&&typeof contMedium!=='undefined')contMedium=p.get('contMed');
   if(p.has('contSort')&&typeof contSort!=='undefined')contSort=p.get('contSort');
   if(p.has('contQ')&&typeof contSearchQ!=='undefined')contSearchQ=p.get('contQ');
-  if(p.has('mxOwned')&&typeof matrixOwnedOnly!=='undefined')matrixOwnedOnly=p.get('mxOwned')==='1';
+  // mxOwned=1 is how links saved before the Not owned step said "Owned only".
+  if(typeof matrixOwn!=='undefined'){if(p.has('mxOwn'))matrixOwn=matrixOwnValid(p.get('mxOwn'))?p.get('mxOwn'):'all';else if(p.has('mxOwned'))matrixOwn=p.get('mxOwned')==='1'?'owned':'all';}
   if(p.has('mxQ')&&typeof matrixNavQ!=='undefined')matrixNavQ=p.get('mxQ');
   if(p.has('mxMed')&&typeof matrixMedium!=='undefined')matrixMedium=matrixMediumValid(p.get('mxMed'))?p.get('mxMed'):'all';
   if(p.has('bMin')&&typeof bubbleMinScore!=='undefined')bubbleMinScore=+p.get('bMin')||0;
@@ -3884,7 +3885,7 @@ function applyStateToStaticControls(){
  if(typeof contMedium!=='undefined'){$$('.contMedBtn').forEach(function(b){b.classList.toggle('on',b.dataset.med===contMedium);});}
  if(typeof contSort!=='undefined'){$$('.contSortBtn').forEach(function(b){b.classList.toggle('on',b.dataset.sort===contSort);});}
  if(typeof contSearchQ!=='undefined'){var contQEl=$('#contSearch');if(contQEl)contQEl.value=contSearchQ;}
- if(typeof matrixOwnedOnly!=='undefined'){var mxo=$('#matrixOwnedOnly');if(mxo)mxo.checked=matrixOwnedOnly;}
+ if(typeof syncMatrixOwnBtn==='function')syncMatrixOwnBtn($);
  if(typeof matrixNavQ!=='undefined'){var mxq=$('#matrixNavSearch');if(mxq)mxq.value=matrixNavQ;}
  if(typeof bubbleMinScore!=='undefined'){var bMinEl=$('#bubbleMin');if(bMinEl)bMinEl.value=bubbleMinScore;var bMinLbl=$('#bubbleMinLbl');if(bMinLbl)bMinLbl.textContent=bubbleMinScore>0?bubbleMinScore+'+':'Any';}
  if(typeof tlMedium!=='undefined'){$$('#tlMedium button').forEach(function(b){b.classList.toggle('on',b.dataset.tm===tlMedium);});}
@@ -6048,8 +6049,8 @@ function renderHeadStats(){
 }
 renderHeadStats();
 (function(){var lc=$('#luCount');if(lc){var m=ALL.filter(function(x){return x.kind==='movie'}).length,t=ALL.filter(function(x){return x.kind==='tv'}).length,g=ALL.filter(function(x){return x.kind==='game'}).length,b=ALL.filter(function(x){return x.kind==='book'}).length;lc.textContent=ALL.length+' works · '+m+' films / '+t+' series / '+g+' games / '+b+' books';}})();
-var mi=$('#matrixIntro');if(mi)mi.textContent='Elite specialized brackets computed across the full '+ALL.length.toLocaleString()+'-work corpus (Global Controller filters intentionally ignored here so brackets stay canonical). Pick a medium to see the best of each bracket in just that medium, or narrow to what you own. Hover rows for full credits.';
-on('#matrixOwnedOnly','change',e=>{matrixOwnedOnly=e.target.checked;renderMatrices(ALL,$,$$);scheduleURLSync();});
+var mi=$('#matrixIntro');if(mi)mi.textContent='Elite specialized brackets computed across the full '+ALL.length.toLocaleString()+'-work corpus (Global Controller filters intentionally ignored here so brackets stay canonical). Pick a medium to see the best of each bracket in just that medium, or narrow to what you own or don’t own yet. Hover rows for full credits.';
+on('#matrixOwnBtn','click',()=>{matrixOwn=MATRIX_OWN_NEXT[matrixOwn]||'all';renderMatrices(ALL,$,$$);scheduleURLSync();});
 on('#matrixMedSeg','click',e=>{const b=e.target.closest('button[data-mx]');if(!b||b.dataset.mx===matrixMedium)return;matrixMedium=b.dataset.mx;renderMatrices(ALL,$,$$);scheduleURLSync();});
 var matrixNavSearchT=null;
 on('#matrixNavSearch','input',e=>{clearTimeout(matrixNavSearchT);const v=e.target.value;matrixNavSearchT=setTimeout(()=>{matrixNavQ=v;renderMatrices(ALL,$,$$);scheduleURLSync();},120);});

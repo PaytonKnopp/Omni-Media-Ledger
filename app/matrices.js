@@ -5,11 +5,11 @@
 // renderMatrixNav/renderMatrices take them as explicit parameters rather than assuming a global
 // that does not exist at this file's load time.
 //
-// MATRIX_TITLES/matrixOwnedOnly/matrixNavQ used to be `var`s local to initApp(); moving their
+// MATRIX_TITLES/matrixOwn/matrixNavQ used to be `var`s local to initApp(); moving their
 // declarations here with the functions that read/write them keeps that the same single copy:
 // initApp() is only ever called once (see ARCHITECTURE.md "Boot sequence"), so a `var` at the top
 // level of a classic <script> is as global as one declared inside initApp() used to be, and every
-// other place in ledger-app.js that reads or sets matrixOwnedOnly/matrixNavQ (the checkbox/search
+// other place in ledger-app.js that reads or sets matrixOwn/matrixNavQ (the ownership/search
 // handlers, scheduleURLSync, paramsToState, applyStateToStaticControls) keeps working unchanged.
 //
 // matrixMedium (the medium buttons) works the same way: ledger-app.js's click handler, URL sync
@@ -24,7 +24,12 @@
 // panels on one page there was previously no way to reach e.g. "Scariest" without scrolling past
 // 19 others first.
 var MATRIX_TITLES=[];
-var matrixOwnedOnly=false;
+// Ownership filter: one button that cycles All -> Owned only -> Not owned -> All, the Global
+// Controller's "◆ Owned only" and "○ Not owned" in one control. 'all' | 'owned' | 'unowned'.
+var matrixOwn='all';
+var MATRIX_OWN_NEXT={all:'owned',owned:'unowned',unowned:'all'};
+function matrixOwnValid(v){return v==='all'||v==='owned'||v==='unowned';}
+function matrixOwnOk(x){return matrixOwn==='all'||(matrixOwn==='owned'?!!x.owned:!x.owned);}
 var matrixNavQ='';
 // Medium filter (the All / Movies / TV / Games / Books buttons above the brackets). Like "Owned
 // only", it narrows every bracket at once and leaves each bracket's own bar and order untouched, so
@@ -36,9 +41,11 @@ var MATRIX_MEDIA={movie:['film','films'],tv:['TV series','TV series'],game:['gam
 function matrixMediumValid(m){return m==='all'||Object.prototype.hasOwnProperty.call(MATRIX_MEDIA,m);}
 // Who a bracket's rows can be: a bracket with `kinds` only ranks those media, and says so when the
 // medium filter asks for another one, instead of showing an empty panel as if nothing qualified.
-function matrixPool(b){
+// `ignoreOwn` gives the rows before the ownership filter, to tell "you own all of these" apart from
+// "nothing of this medium reaches the bar" when a bracket comes up empty.
+function matrixPool(b,ignoreOwn){
  return b.arr.filter(function(x){
-  return (!b.kinds||b.kinds.indexOf(x.kind)>=0)&&(matrixMedium==='all'||x.kind===matrixMedium)&&(!matrixOwnedOnly||x.owned);});
+  return (!b.kinds||b.kinds.indexOf(x.kind)>=0)&&(matrixMedium==='all'||x.kind===matrixMedium)&&(ignoreOwn||matrixOwnOk(x));});
 }
 function matrixApplies(b){return matrixMedium==='all'||!b.kinds||b.kinds.indexOf(matrixMedium)>=0;}
 function matrixBlock(b){
@@ -49,7 +56,8 @@ function matrixBlock(b){
  var shown=b.cap?pool.slice(0,b.cap):pool;
  b.empty=!shown.length;
  var med=matrixMedium==='all'?null:MATRIX_MEDIA[matrixMedium];
- var noun=(matrixOwnedOnly?'owned':'')+(med?(matrixOwnedOnly?' ':'')+med[shown.length===1&&pool.length===1?0:1]:'');
+ var ownWord=matrixOwn==='owned'?'owned':matrixOwn==='unowned'?(med?'unowned':'not owned'):'';
+ var noun=ownWord+(med?(ownWord?' ':'')+med[shown.length===1&&pool.length===1?0:1]:'');
  var num=pool.length>shown.length?shown.length+' of '+pool.length:String(shown.length);
  var countLabel=!applies?'n/a':num+' '+(noun||'qualify');
  // The jump-to pills repeat the count; with a medium picked the note above already names it, so a
@@ -57,12 +65,14 @@ function matrixBlock(b){
  var navLabel=!applies?'n/a':med?num:countLabel;
  var empty;
  if(!applies)empty='Doesn’t apply to '+med[1]+' — '+b.na+'.';
- else if(matrixOwnedOnly)empty=med?'None of your owned '+med[1]+' are in this bracket yet.':'None of these are in your collection yet.';
- else{
+ else if(matrixOwn!=='all'&&matrixPool(b,true).length){
+  empty=matrixOwn==='owned'?(med?'None of your owned '+med[1]+' are in this bracket yet.':'None of these are in your collection yet.')
+   :(med?'You own every '+med[0]+' in this bracket.':'You own everything in this bracket.');
+ }else{
   empty='No '+(med?med[1]:'works')+' reach this bracket’s bar yet.';
   // Say how close the medium gets, so an empty bracket explains itself: books' scores on several
   // indices top out below bars that were set across every medium (Performance peaks near 81).
-  if(med&&b.min&&!matrixOwnedOnly){
+  if(med&&b.min){
    var key=b.min[0],best=0;
    b.corpus.forEach(function(x){if(x.kind===matrixMedium&&x[key]>best)best=x[key];});
    if(best>0)empty='No '+med[1]+' clear this bracket’s bar of '+b.min[1]+' yet — the closest scores '+best+'.';
@@ -78,7 +88,7 @@ function renderMatrixNav($){
  var el=$('#matrixNav');if(!el)return;
  var q=(matrixNavQ||'').trim().toLowerCase();
  var titles=q?MATRIX_TITLES.filter(function(t){return t.toLowerCase().indexOf(q)>=0;}):MATRIX_TITLES;
- var tint=matrixMedium!=='all'?KM[matrixMedium].c:matrixOwnedOnly?'#34d399':'';
+ var tint=matrixMedium!=='all'?KM[matrixMedium].c:matrixOwn==='owned'?'#34d399':matrixOwn==='unowned'?'#fca5a5':'';
  el.innerHTML=titles.length?titles.map(function(t){var label=t.replace(/&amp;/g,'&').replace(/&ge;/g,'≥').replace(/&le;/g,'≤');
   var slug=slugify(t);var panel=document.getElementById('mx-'+slug);var countLabel=panel?panel.dataset.nav||'':'';
   var none=panel&&panel.dataset.count==='0';
@@ -87,23 +97,37 @@ function renderMatrixNav($){
 }
 // The medium buttons are static markup (index.html); each render re-marks the active one and
 // refreshes its count: how many different works of that medium make at least one bracket, under
-// the current "Owned only" setting -- so a medium with nothing to show reads 0 before it is picked.
+// the current ownership setting -- so a medium with nothing to show reads 0 before it is picked.
 function syncMatrixMediumSeg($,$$,brackets){
  var seen={all:new Set(),movie:new Set(),tv:new Set(),game:new Set(),book:new Set()};
  brackets.forEach(function(b){b.arr.forEach(function(x){
-  if(b.kinds&&b.kinds.indexOf(x.kind)<0)return;if(matrixOwnedOnly&&!x.owned)return;
+  if(b.kinds&&b.kinds.indexOf(x.kind)<0)return;if(!matrixOwnOk(x))return;
   if(seen[x.kind])seen[x.kind].add(x.id);seen.all.add(x.id);});});
  $$('#matrixMedSeg button[data-mx]').forEach(function(btn){
   var m=btn.dataset.mx,on=m===matrixMedium,n=seen[m]?seen[m].size:0;
   btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on?'true':'false');
   var c=btn.querySelector('.mxMedCount');if(c)c.textContent=n.toLocaleString();
   var what=m==='all'?(n===1?'work':'works'):MATRIX_MEDIA[m][n===1?0:1];
-  btn.title=n.toLocaleString()+' '+(matrixOwnedOnly?'owned ':'')+what+' in at least one bracket';
+  btn.title=n.toLocaleString()+' '+(matrixOwn==='owned'?'owned ':matrixOwn==='unowned'?'unowned ':'')+what+' in at least one bracket';
  });
+}
+// The ownership button shows where it is in its cycle: its box (empty / ✓ / −), its label, and
+// three step dots; its tooltip and accessible name say what the next click does.
+var MATRIX_OWN_TEXT={all:'Owned only',owned:'Owned only',unowned:'Not owned'};
+var MATRIX_OWN_SAYS={all:'showing every work',owned:'showing only works you own',unowned:'showing only works you don’t own'};
+var MATRIX_OWN_CLICK={all:'show only works you own',owned:'show only works you don’t own',unowned:'show every work again'};
+function syncMatrixOwnBtn($){
+ var btn=$('#matrixOwnBtn');if(!btn)return;
+ btn.dataset.own=matrixOwn;
+ btn.setAttribute('aria-pressed',matrixOwn==='all'?'false':'true');
+ var l=btn.querySelector('.mxOwnLbl');if(l)l.textContent=MATRIX_OWN_TEXT[matrixOwn];
+ var say='Ownership: '+MATRIX_OWN_SAYS[matrixOwn]+'. Click to '+MATRIX_OWN_CLICK[matrixOwn]+'.';
+ btn.title=say;btn.setAttribute('aria-label',say);
 }
 function renderMatrices(ALL,$,$$){
  MATRIX_TITLES=[];
  if(!matrixMediumValid(matrixMedium))matrixMedium='all';
+ if(!matrixOwnValid(matrixOwn))matrixOwn='all';
  // One bracket: its rows (every work over the bar, best first), the bars each row shows, and
  // optionally `cap` (rows shown, after the medium/owned filters), `kinds` + `na` (the media it
  // ranks, and why it does not apply to the rest) and `min` (its index and bar, for the empty note).
@@ -148,13 +172,17 @@ function renderMatrices(ALL,$,$$){
  var html=brackets.map(function(b){return {h:matrixBlock(b),empty:b.empty};});
  $('#matrixWrap').innerHTML=html.filter(function(o){return !o.empty;}).concat(html.filter(function(o){return o.empty;})).map(function(o){return o.h;}).join('');
  syncMatrixMediumSeg($,$$,brackets);
+ syncMatrixOwnBtn($);
  var note=$('#matrixMedNote');
  if(note){
-  if(matrixMedium==='all')note.innerHTML='';
+  if(matrixMedium==='all'&&matrixOwn==='all')note.innerHTML='';
   else{
    var withAny=brackets.filter(function(b){return matrixApplies(b)&&matrixPool(b).length>0;}).length;
-   note.innerHTML='Each bracket ranked among '+(matrixOwnedOnly?'your owned ':'')+'<b>'+MATRIX_MEDIA[matrixMedium][1]+'</b> only · '
-    +(withAny===brackets.length?'all '+brackets.length+' brackets have some':withAny+' of '+brackets.length+' brackets have some');
+   var medP=matrixMedium==='all'?null:MATRIX_MEDIA[matrixMedium][1];
+   var what=matrixOwn==='owned'?(medP?'Each bracket ranked among your owned <b>'+medP+'</b> only':'Showing only works <b>you own</b>')
+    :matrixOwn==='unowned'?(medP?'Each bracket ranked among <b>'+medP+'</b> you don’t own yet':'Showing only works <b>you don’t own</b> yet')
+    :'Each bracket ranked among <b>'+medP+'</b> only';
+   note.innerHTML=what+' · '+(withAny===brackets.length?'all '+brackets.length+' brackets have some':withAny+' of '+brackets.length+' brackets have some');
   }
  }
  renderMatrixNav($);
