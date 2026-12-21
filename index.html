@@ -59,6 +59,24 @@ header.sticky{background:color-mix(in srgb,var(--bg) 85%,transparent)!important;
 #headStats .statIcon{font-size:15px;line-height:1;flex:0 0 auto}
 #headStats .statNum{font-size:16px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 #headStats .statLbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint);margin-top:2px}
+/* The narrowest phones (under 390px, e.g. a 320px iPhone SE): the three stat tiles' letter-spaced
+   labels ("INDEXED WORKS") made the strip ~333px wide inside a 288px column, so every tab scrolled
+   sideways and "Contenders" dropped onto a second row alone. There the strip becomes three equal
+   columns, the icons step aside, and each number sits over its label, centred. */
+#headStats{min-width:0;max-width:100%}
+@media (max-width:389px){
+ #headStats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));padding:7px 4px}
+ #headStats>.statTile,#headStats>.statTile:first-child,#headStats>.statTile:last-child{justify-content:center;padding:0 4px;text-align:center;min-width:0}
+ #headStats .statIcon{display:none}
+ #headStats .statLbl{letter-spacing:.08em;font-size:8px;line-height:1.2}
+ /* Theme + Help + Profile on one line need ~350px; under 390px Profile takes its own full-width
+    line beneath Theme and Help (divider on top instead of to the left), so its four buttons show
+    instead of scrolling inside a 100px window. */
+ #headerControlsRow>.flex.flex-wrap.items-end.gap-4{flex-wrap:wrap!important}
+ #headerControlsRow>.flex.flex-wrap.items-end.gap-4>.flex.flex-col.items-end.gap-1:last-child{flex:1 1 100%;margin-left:0!important;padding-left:0!important;border-left:none!important;border-top:1px solid rgba(148,163,184,.16);padding-top:.45rem;align-items:stretch}
+ #profileBtnRow{max-width:none!important;justify-content:space-between}
+ #profileBtnRow>*{flex:1 1 auto!important;justify-content:center}
+}
 /* Collection tab: medium (Films/Series/Books/Games) and edition sections are <details>, so
    collapsing is native and keyboard-accessible. The default triangle marker is replaced with a
    caret we rotate ourselves, so the medium and format levels read identically. */
