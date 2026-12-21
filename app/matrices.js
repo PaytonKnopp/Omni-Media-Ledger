@@ -82,7 +82,28 @@ function matrixBlock(b){
  +'<div class="flex items-baseline justify-between gap-2"><h3 class="text-[12px] font-bold tracking-[.14em] text-slate-100 uppercase">'+title+'</h3><span class="chip'+(med&&shown.length?' mxMedChip':'')+'"'+(med&&shown.length?' style="--mc:'+KM[matrixMedium].c+'"':'')+'>'+countLabel+'</span></div>'
  +'<p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">'+b.sub+'</p>'
  +(shown.length?'<div class="flex flex-wrap justify-end gap-2 sm:gap-2.5 mt-2.5">'+b.heads.map(h=>'<span class="lbl w-14 sm:w-24 text-right">'+h+'</span>').join('')+'</div>':'')+'</div>'
- +(shown.length?'<div class="matrixScroll max-h-[460px] overflow-y-auto">'+shown.map((it,i)=>matrixRow(it,i,b.cols(it))).join('')+'</div>':'<div class="mxEmptyMsg px-4 py-5 text-center text-slate-500 text-[12px]">'+empty+'</div>')+'</div>';
+ +(shown.length?'<div class="matrixScroll max-h-[460px] overflow-y-auto">'+(function(){var rk=matrixRanks(b,shown);return shown.map((it,i)=>matrixRow(it,rk[i].n-1,b.cols(it),rk[i].tie)).join('');})()+'</div>':'<div class="mxEmptyMsg px-4 py-5 text-center text-slate-500 text-[12px]">'+empty+'</div>')+'</div>';
+}
+// One fixed order for every bracket, so a ranking never depends on where a work happens to sit in
+// the data files: the bracket's own index (or `key`, e.g. 4K Reference's transfer + audio + cinema
+// total) first, then each column it shows, then overall score, critic score and title. Works level on
+// the index were previously left in file order, which put e.g. a 2026 addition after older works
+// it ties with for no reason.
+function matrixCompare(b,x,y){
+ var kx=b.key?b.key(x):b.cols(x)[0][0],ky=b.key?b.key(y):b.cols(y)[0][0];
+ if(ky!==kx)return ky-kx;
+ var cx=b.cols(x),cy=b.cols(y);
+ for(var i=0;i<cx.length;i++){if(cy[i][0]!==cx[i][0])return cy[i][0]-cx[i][0];}
+ return (y.ovr-x.ovr)||(y.crit-x.crit)||String(x.title).localeCompare(String(y.title))||String(x.id).localeCompare(String(y.id));
+}
+// Ranks as shown: works level on the index and on every column shown share a rank (standard
+// competition ranking, 1 2 2 4), marked "=" so a tie on screen is never presented as an order.
+function matrixRanks(b,shown){
+ var sig=function(x){return (b.key?b.key(x):'')+'|'+b.cols(x).map(function(c){return c[0];}).join('|');};
+ var out=[],prev=null,rank=0;
+ shown.forEach(function(x,i){var s=sig(x);if(s!==prev){rank=i+1;prev=s;}out.push({n:rank,tie:false,s:s});});
+ out.forEach(function(r,i){r.tie=(i>0&&out[i-1].s===r.s)||(i<out.length-1&&out[i+1].s===r.s);});
+ return out;
 }
 function renderMatrixNav($){
  var el=$('#matrixNav');if(!el)return;
@@ -131,27 +152,33 @@ function renderMatrices(ALL,$,$$){
  // One bracket: its rows (every work over the bar, best first), the bars each row shows, and
  // optionally `cap` (rows shown, after the medium/owned filters), `kinds` + `na` (the media it
  // ranks, and why it does not apply to the rest) and `min` (its index and bar, for the empty note).
- function D(title,sub,arr,cols,heads,opts){return Object.assign({title:title,sub:sub,arr:arr,cols:cols,heads:heads,corpus:ALL},opts||{});}
+ function D(title,sub,arr,cols,heads,opts){
+  var b=Object.assign({title:title,sub:sub,cols:cols,heads:heads,corpus:ALL},opts||{});
+  b.arr=arr.slice().sort(function(x,y){return matrixCompare(b,x,y);});
+  return b;
+ }
  // Films & series only, as its subtitle says: a book's fid slots hold prose craft and idea density,
  // and a game's engine and art direction, so neither is a disc transfer or an object-audio mix.
  const ref=ALL.filter(x=>(x.kind==='movie'||x.kind==='tv')&&x.fid[0][1]>=94&&x.fid[1][1]>=90).sort((a,b)=>(b.fid[0][1]+b.fid[1][1]+b.fid[2][1])-(a.fid[0][1]+a.fid[1][1]+a.fid[2][1]));
  const dread=ALL.filter(x=>x.dread>=90).sort((a,b)=>b.dread-a.dread);
  const myst=ALL.filter(x=>x.myst>=90).sort((a,b)=>b.myst-a.myst);
  const eldritch=ALL.filter(x=>x.ch>=78).sort((a,b)=>(b.ch-a.ch)||(b.dread-a.dread));
- const western=ALL.filter(x=>x.fam.indexOf('Western')>=0).sort((a,b)=>(b.gm-a.gm)||(b.ovr-a.ovr));
- const war=ALL.filter(x=>x.fam.indexOf('War')>=0).sort((a,b)=>(b.gm-a.gm)||(b.ovr-a.ovr));
+ // Western and War rank by overall score (critics, audience and craft), not GOAT match: match is
+ // personal, and these brackets are the same for everyone (personal rankings live on GOAT Profile).
+ const western=ALL.filter(x=>x.fam.indexOf('Western')>=0);
+ const war=ALL.filter(x=>x.fam.indexOf('War')>=0);
  const brackets=[
   // Reference Matrices' brackets are listed alphabetically by title (icon/emoji ignored) so
   // they're easy to scan in order, both in this DOM/nav-building sequence and in the jump-to-
   // bracket pill nav that reads MATRIX_TITLES in this same push order (see matrixBlock/renderMatrixNav).
-  D('📀 4K Physical UHD Reference Tier','Disc-pushing transfers and object-audio mixes for calibrated HDR rigs. Films &amp; series with Transfer &ge; 94 and Audio &ge; 90.',ref,it=>[[it.fid[0][1],'#818cf8'],[it.fid[1][1],'#7dd3fc'],[it.fid[2][1],'#c4b5fd']],['Transfer','Audio','Cinema'],{kinds:['movie','tv'],na:'it ranks disc transfers and object-audio mixes, which only films and series have'})
+  D('📀 4K Physical UHD Reference Tier','Disc-pushing transfers and object-audio mixes for calibrated HDR rigs. Films &amp; series with Transfer &ge; 94 and Audio &ge; 90, ranked by all three scores combined.',ref,it=>[[it.fid[0][1],'#818cf8'],[it.fid[1][1],'#7dd3fc'],[it.fid[2][1],'#c4b5fd']],['Transfer','Audio','Cinema'],{key:it=>it.fid[0][1]+it.fid[1][1]+it.fid[2][1],kinds:['movie','tv'],na:'it ranks disc transfers and object-audio mixes, which only films and series have'})
   ,D('🎨 Aesthetic Beauty','Sheer visual/production beauty — the works most striking to simply look at. Beauty index ≥ 84.',ALL.filter(x=>x.beauty>=84).sort((a,b)=>(b.beauty-a.beauty)||(b.crit-a.crit)),it=>[[it.beauty,'#fda4af'],[it.crit,'#94a3b8']],['Beauty','Critic'],{min:['beauty',84]})
   ,D('🕳 Atmospheric Isolation &amp; Cosmic Dread','High-tension slow-burns across every medium. Dread / Immersion Index &ge; 90.',dread,it=>[[it.dread,'#fb7185'],[it.tech,'#818cf8']],['Dread','Tech'],{min:['dread',90]})
-  ,D('🤠 Best Western &amp; Frontier','Gunfighters, open ranges, dark Americana and the closing of the frontier — ranked by match. Western family, top of the bracket.',western,it=>[[it.gm,'#d97706'],[it.ovr,'#94a3b8']],['Match','Overall'],{cap:24})
+  ,D('🤠 Best Western &amp; Frontier','Gunfighters, open ranges, dark Americana and the closing of the frontier. Western family, ranked by overall score (critics, audience &amp; craft).',western,it=>[[it.ovr,'#d97706'],[it.crit,'#94a3b8']],['Overall','Critic'],{cap:24})
   ,D('🎭 Bravura Performances','Career-defining acting and voice work — the roles that carry their whole piece. Performance index ≥ 88.',ALL.filter(x=>x.perf>=88).sort((a,b)=>b.perf-a.perf),it=>[[it.perf,'#f472b6'],[it.crit,'#94a3b8']],['Perf','Critic'],{min:['perf',88]})
   ,D('😴 Comfort &amp; Warmth','Rainy-Sunday companions — the cozy, humane, restorative works to return to. Comfort index ≥ 74.',ALL.filter(x=>x.cozy>=74).sort((a,b)=>b.cozy-a.cozy),it=>[[it.cozy,'#fbbf24'],[it.aud,'#94a3b8']],['Comfort','Audience'],{min:['cozy',74]})
   ,D('🌌 Cosmic Awe &amp; Sense of Wonder','Vastness, transcendence, the sublime — works that make you feel small before something immense. Awe index ≥ 88.',ALL.filter(x=>x.awe>=88).sort((a,b)=>b.awe-a.awe),it=>[[it.awe,'#38bdf8'],[it.myst,'#34d399']],['Awe','Mind'],{min:['awe',88]})
-  ,D('◉ Eldritch Cosmic Horror Canon','The void looks back: indifferent universes, unknowable entities, sanity under siege. Cosmic Horror Index &ge; 78 — anchored to your declared canon.',eldritch,it=>[[it.ch,'#c084fc'],[it.dread,'#fb7185']],['Mind','Critic'],{min:['ch',78]})
+  ,D('◉ Eldritch Cosmic Horror Canon','The void looks back: indifferent universes, unknowable entities, sanity under siege. Cosmic Horror Index &ge; 78 — anchored to your declared canon.',eldritch,it=>[[it.ch,'#c084fc'],[it.dread,'#fb7185']],['Cosmic','Dread'],{min:['ch',78]})
   ,D('🔁 Endlessly Rewatchable','Comfort-food favorites you would happily return to any night — low-friction, high-reward. Rewatchability index ≥ 78.',ALL.filter(x=>x.rewatch>=78).sort((a,b)=>(b.rewatch-a.rewatch)||(b.aud-a.aud)),it=>[[it.rewatch,'#5eead4'],[it.aud,'#94a3b8']],['Rewatch','Audience'],{min:['rewatch',78]})
   ,D('⚡ Genuine Shock &amp; The Twist','Gut-punch reveals and moments that rewrite everything before them. Shock index ≥ 80.',ALL.filter(x=>x.shock>=80).sort((a,b)=>b.shock-a.shock),it=>[[it.shock,'#fb923c'],[it.crit,'#94a3b8']],['Shock','Critic'],{min:['shock',80]})
   ,D('🫂 Genuine Warmth &amp; Humanity','The tender, generous, deeply humane works — kindness rendered with real craft. Warmth index ≥ 78.',ALL.filter(x=>x.warmth>=78).sort((a,b)=>(b.warmth-a.warmth)||(b.aud-a.aud)),it=>[[it.warmth,'#fdba74'],[it.aud,'#94a3b8']],['Warmth','Audience'],{min:['warmth',78]})
@@ -164,7 +191,7 @@ function renderMatrices(ALL,$,$$){
   ,D('💀 Scariest — Pure Horror','Dread made physical — the works that get under your skin and stay there. Scare index ≥ 82.',ALL.filter(x=>x.scary>=82).sort((a,b)=>b.scary-a.scary),it=>[[it.scary,'#f87171'],[it.dread,'#fb7185']],['Scare','Dread'],{min:['scary',82]})
   ,D('♫ Soundtrack &amp; Audio Hall','Reference scores and sound design — the works that justify the speakers. Soundtrack index &ge; 90.',ALL.filter(x=>x.snd>=90&&idxApplies(x,'snd')).sort((a,b)=>b.snd-a.snd),it=>[[it.snd,'#7dd3fc'],[it.ref,'#818cf8']],['Audio','4K'],{kinds:['movie','tv','game'],na:'a book has no score or sound mix to rank',min:['snd',90]})
   ,D('💧 Tearjerker &amp; Emotional Gut-Punch','Bring tissues — the most devastating, moving works across every medium. Emotional index ≥ 86.',ALL.filter(x=>x.emo>=86).sort((a,b)=>b.emo-a.emo),it=>[[it.emo,'#f0abfc'],[it.crit,'#94a3b8']],['Emotion','Critic'],{min:['emo',86]})
-  ,D('⚔ War &amp; Valor','The chaos, cost and brotherhood of combat — from the trenches to the beaches. War family, ranked by match.',war,it=>[[it.gm,'#a3a3a3'],[it.real,'#86efac']],['Match','Real'],{cap:24})
+  ,D('⚔ War &amp; Valor','The chaos, cost and brotherhood of combat — from the trenches to the beaches. War family, ranked by overall score (critics, audience &amp; craft).',war,it=>[[it.ovr,'#a3a3a3'],[it.real,'#86efac']],['Overall','Real'],{cap:24})
   ,D('😀 Wit &amp; Comedy Peak','The sharpest, funniest works across every medium — satire, farce, and perfect timing. Comedy index ≥ 74.',ALL.filter(x=>x.funny>=74).sort((a,b)=>b.funny-a.funny),it=>[[it.funny,'#fde047'],[it.aud,'#94a3b8']],['Funny','Audience'],{min:['funny',74]})];
  // Brackets with nothing to show under the current filters (4K Reference for books, say) go after
  // the ones that do, still alphabetical within each group, so a medium's results are never broken up

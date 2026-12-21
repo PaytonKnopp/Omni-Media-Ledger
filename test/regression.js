@@ -3273,7 +3273,7 @@ async function runTabFiltersFlow(browser, file) {
     const filmsInWestern = ALL.filter(x => x.kind === 'movie' && x.fam.indexOf('Western') >= 0).length;
     return {
       rows: rows.length, allFilms: rows.every(r => r.dataset.kind === 'movie'),
-      firstRank: document.querySelector('#matrixWrap .panel .goatJump span').textContent,
+      firstRank: document.querySelector('#matrixWrap .panel .goatJump .mxRank').textContent.replace('=', ''),
       westernRows: western.querySelectorAll('.goatJump').length, westernWant: Math.min(24, filmsInWestern),
       pressed: document.querySelector('#matrixMedSeg button[data-mx="movie"]').getAttribute('aria-pressed'),
       count: +document.querySelector('#matrixMedSeg button[data-mx="movie"] .mxMedCount').textContent.replace(/,/g, ''),
@@ -3286,6 +3286,33 @@ async function runTabFiltersFlow(browser, file) {
   check('Matrices medium filter: the picked button is pressed and counts its works', mxMovies.pressed === 'true' && mxMovies.count > 0);
   await readWhen(page, () => /mxMed=movie/.test(location.search));
   check('Matrices medium filter is kept in the URL', /mxMed=movie/.test(await page.evaluate(() => location.search)));
+  // Ranking: rows are in one fixed order (no file-order ties), rows level on every score shown share
+  // a rank marked "=", Western ranks by overall score rather than personal match, and a work still on
+  // early estimates carries "est.".
+  const mxRanking = await page.evaluate(() => {
+    const bad = [];
+    document.querySelectorAll('#matrixWrap > .panel').forEach(p => {
+      const rows = Array.from(p.querySelectorAll('.goatJump')).map(r => ({
+        rank: r.querySelector('.mxRank').textContent,
+        vals: Array.from(r.querySelectorAll('.tabular-nums.text-right')).map(v => parseFloat(v.textContent)),
+      }));
+      rows.forEach((r, i) => {
+        if (!i) return;
+        const prev = rows[i - 1], same = prev.vals.join('|') === r.vals.join('|');
+        const tied = r.rank.startsWith('=');
+        if (same && (!tied || prev.rank !== r.rank)) bad.push(p.id + ' row ' + (i + 1) + ' equal scores but rank ' + prev.rank + '/' + r.rank);
+        if (!same && tied && r.rank === prev.rank) bad.push(p.id + ' row ' + (i + 1) + ' shares a rank with different scores');
+      });
+    });
+    const west = document.getElementById('mx-' + slugify('🤠 Best Western &amp; Frontier'));
+    const heads = Array.from(west.querySelectorAll('.lbl')).map(h => h.textContent);
+    const est = ALL.find(x => x.kind === 'movie' && x.provStamp && x.provStamp.indices === 'unscored' && document.querySelector('#matrixWrap .goatJump[data-q="' + CSS.escape(x.title) + '"]'));
+    const estRow = est && document.querySelector('#matrixWrap .goatJump[data-q="' + CSS.escape(est.title) + '"]');
+    return { bad: bad.slice(0, 5), westHead: heads[0], estOk: !est || !!(estRow && estRow.querySelector('.mxEst')) };
+  });
+  check('Matrices: rows level on every score shown share an "=" rank, and only they do', mxRanking.bad.length === 0, mxRanking.bad.join('; '));
+  check('Matrices: Western ranks by overall score, not personal match', mxRanking.westHead === 'Overall');
+  check('Matrices: a work still on early estimates is marked "est."', mxRanking.estOk);
   await page.click('#matrixMedSeg button[data-mx="book"]');
   await settle(page);
   const mxBooks4k = await page.evaluate(() => {
