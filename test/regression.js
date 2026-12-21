@@ -3237,13 +3237,29 @@ async function runTabFiltersFlow(browser, file) {
   check('Matrices bracket search narrows the quick-jump nav', navAfter > 0 && navAfter < navBefore);
   await page.fill('#matrixNavSearch', '');
   await settle(page);
-  await page.click('#matrixOwnedOnly');
+  // Ownership button: one click owned only, the next not owned only, the third every work again.
+  const mxOwnRead = () => page.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('#matrixWrap .goatJump'));
+    const byTitle = new Map(ALL.map(x => [x.kind + '|' + x.title, x]));
+    const owned = rows.map(r => { const it = byTitle.get(r.dataset.kind + '|' + r.dataset.q); return it ? !!it.owned : null; });
+    return { state: document.getElementById('matrixOwnBtn').dataset.own, rows: rows.length,
+      allOwned: owned.every(o => o === true), noneOwned: owned.every(o => o === false),
+      chips: Array.from(document.querySelectorAll('#matrixWrap .chip')).map(c => c.textContent), url: location.search };
+  });
+  const mxOwn0 = await mxOwnRead();
+  await page.click('#matrixOwnBtn');
   await settle(page);
-  const ownedOnlyLabelled = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('#matrixWrap .chip')).some(c => /owned/.test(c.textContent)));
-  check('Matrices owned-only toggle relabels bracket counts as "owned"', ownedOnlyLabelled);
-  await page.click('#matrixOwnedOnly');
+  const mxOwn1 = await mxOwnRead();
+  check('Matrices ownership button: first click shows only owned works', mxOwn1.state === 'owned' && mxOwn1.rows > 0 && mxOwn1.allOwned && /mxOwn=owned/.test(mxOwn1.url), JSON.stringify(mxOwn1).slice(0, 300));
+  check('Matrices owned-only toggle relabels bracket counts as "owned"', mxOwn1.chips.some(c => /owned/.test(c)));
+  await page.click('#matrixOwnBtn');
   await settle(page);
+  const mxOwn2 = await mxOwnRead();
+  check('Matrices ownership button: second click shows only works not owned', mxOwn2.state === 'unowned' && mxOwn2.rows > 0 && mxOwn2.noneOwned && mxOwn2.chips.some(c => /not owned/.test(c)) && /mxOwn=unowned/.test(mxOwn2.url), JSON.stringify(mxOwn2).slice(0, 300));
+  await page.click('#matrixOwnBtn');
+  await settle(page);
+  const mxOwn3 = await mxOwnRead();
+  check('Matrices ownership button: third click shows every work again', mxOwn3.state === 'all' && mxOwn3.rows === mxOwn0.rows && !/mxOwn/.test(mxOwn3.url), mxOwn3.rows + ' vs ' + mxOwn0.rows);
 
   // Medium filter: "Movies" leaves only films in every bracket, ranks restart at 01 among films, a
   // capped bracket (Western, top 24) still fills with films rather than whatever films were in the

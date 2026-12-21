@@ -131,6 +131,23 @@ details[open]>.collSum .collCaret{transform:rotate(90deg)}
 #matrixMedSeg button.on .mxMedCount{color:color-mix(in srgb,var(--mc) 65%,var(--text))}
 #matrixMedSeg button:focus-visible{outline-offset:-2px}
 #matrixMedNote{flex-basis:100%;margin:-.1rem 0 0}
+/* Reference Matrices' ownership button: one control that cycles All -> Owned only -> Not owned, in
+   the Global Controller's colours for the same two filters (green "◆ Owned only", rose "○ Not
+   owned"). The box reads like the checkbox it replaced (empty, ✓, − for exclude), and the three dots show
+   which step of the cycle it is on, so a second click turning it to "Not owned" is expected. */
+#matrixOwnBtn{--oc:#86efac;display:inline-flex;align-items:center;gap:.5rem;font-size:11px;line-height:1;color:var(--oc);background:var(--panel-2);border:1px solid var(--border-2);border-radius:8px;padding:.45rem .7rem;min-height:34px;flex:none;transition:background .15s,border-color .15s,color .15s}
+#matrixOwnBtn:hover{border-color:color-mix(in srgb,var(--oc) 45%,var(--border-2))}
+#matrixOwnBtn[data-own="unowned"]{--oc:#fca5a5}
+#matrixOwnBtn[data-own="owned"],#matrixOwnBtn[data-own="unowned"]{background:color-mix(in srgb,var(--oc) 13%,var(--panel-2));border-color:color-mix(in srgb,var(--oc) 55%,transparent);font-weight:600}
+#matrixOwnBtn .mxOwnBox{width:14px;height:14px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--oc) 70%,transparent);display:inline-grid;place-items:center;flex:none;font-size:10px;font-weight:800;line-height:1;transition:background .15s,border-color .15s}
+#matrixOwnBtn[data-own="owned"] .mxOwnBox,#matrixOwnBtn[data-own="unowned"] .mxOwnBox{background:var(--oc);border-color:var(--oc);color:#0b1220}
+#matrixOwnBtn[data-own="owned"] .mxOwnBox::before{content:'✓'}
+#matrixOwnBtn[data-own="unowned"] .mxOwnBox::before{content:'';width:7px;height:2px;border-radius:1px;background:#0b1220}
+#matrixOwnBtn .mxOwnLbl::before{content:'◆ '}
+#matrixOwnBtn[data-own="unowned"] .mxOwnLbl::before{content:'○ '}
+#matrixOwnBtn .mxOwnSteps{display:inline-flex;gap:3px;margin-left:.15rem}
+#matrixOwnBtn .mxOwnSteps i{width:4px;height:4px;border-radius:50%;background:var(--text-faint);opacity:.55;transition:background .15s,opacity .15s}
+#matrixOwnBtn[data-own="all"] .mxOwnSteps i:nth-child(1),#matrixOwnBtn[data-own="owned"] .mxOwnSteps i:nth-child(2),#matrixOwnBtn[data-own="unowned"] .mxOwnSteps i:nth-child(3){background:var(--oc);opacity:1}
 #matrixMedNote:empty{display:none}
 #matrixMedNote b{color:var(--text-dim);font-weight:600}
 #matrixWrap .mxMedChip{color:color-mix(in srgb,var(--mc) 70%,var(--text));border-color:color-mix(in srgb,var(--mc) 45%,transparent);background:color-mix(in srgb,var(--mc) 10%,transparent)}
@@ -728,7 +745,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
     more body copy -- all via CSS on the existing ids/structure, no markup change needed. */
  section[data-sec="matrix"]>.flex.mb-3{margin-bottom:.55rem;gap:.5rem 0}
  #matrixIntro{flex-basis:100%;margin-bottom:.35rem}
- label:has(#matrixOwnedOnly){background:var(--panel-2);border:1px solid var(--border-2);border-radius:8px;padding:.4rem .6rem;min-height:36px}
+ #matrixOwnBtn{min-height:40px}
+ #matrixOwnBtn .mxOwnSteps{margin-left:auto}
  #matrixNavSearch{background:var(--panel-2);border-color:var(--border-2)}
  #matrixNav{margin-top:.15rem;padding-top:.6rem;border-top:1px dashed var(--border-2);position:relative}
  #matrixNav::before{content:'Jump to a bracket';display:block;flex-basis:100%;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint);margin-bottom:.3rem}
@@ -1108,8 +1126,8 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
       <div class="tipCatHead">Reference Matrices</div>
       <div class="tipCatBody">
         <div class="tipItem">🏆 <strong class="text-slate-100">Each bracket is a themed leaderboard</strong> — 4K Reference Tier, Cosmic Dread, Iconic, Tearjerker, and many more — ranked by the index named in its subtitle. Personal GOAT-match rankings live on the GOAT Profile tab instead, so these stay canonical rather than duplicating that.</div>
-        <div class="tipItem">🧭 <strong class="text-slate-100">"Jump to a bracket"</strong> up top is a searchable pill nav so you can reach any of the 22 brackets without scrolling past the rest; "Owned only" filters every bracket down to just what's in your collection at once.</div>
-        <div class="tipItem">🎬 <strong class="text-slate-100">The Movies / TV / Games / Books buttons</strong> show every bracket for one medium at a time, so "Movies" lists the best films in each bracket, ranked among films. Each button's number is how many works of that medium make at least one bracket. They combine with "Owned only", and "All" brings every medium back.</div>
+        <div class="tipItem">🧭 <strong class="text-slate-100">"Jump to a bracket"</strong> up top is a searchable pill nav so you can reach any of the 22 brackets without scrolling past the rest; "◆ Owned only" filters every bracket down to just what's in your collection at once; click it again for "○ Not owned" (only what you don't have yet, handy for what to pick up next), and once more to show everything again.</div>
+        <div class="tipItem">🎬 <strong class="text-slate-100">The Movies / TV / Games / Books buttons</strong> show every bracket for one medium at a time, so "Movies" lists the best films in each bracket, ranked among films. Each button's number is how many works of that medium make at least one bracket. They combine with the ownership button, and "All" brings every medium back.</div>
       </div>
     </div>
 
@@ -1566,7 +1584,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
 
 <section data-sec="matrix" class="hidden">
   <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-    <p class="text-[11px] text-slate-500 max-w-3xl" id="matrixIntro">Elite specialized brackets computed across the full corpus (Global Controller filters intentionally ignored here so brackets stay canonical). Pick a medium to see the best of each bracket in just that medium, or narrow to what you own. Hover rows for full credits.</p>
+    <p class="text-[11px] text-slate-500 max-w-3xl" id="matrixIntro">Elite specialized brackets computed across the full corpus (Global Controller filters intentionally ignored here so brackets stay canonical). Pick a medium to see the best of each bracket in just that medium, or narrow to what you own or don’t own yet. Hover rows for full credits.</p>
     <div id="matrixFilterBar">
       <div class="seg" id="matrixMedSeg" role="group" aria-label="Show each bracket for one medium" aria-describedby="matrixMedNote">
         <button type="button" data-mx="all" class="on" aria-pressed="true" style="--mc:#94a3b8"><span class="mxMedTop"><span class="mxMedLbl">All</span></span><span class="mxMedCount"></span></button>
@@ -1575,7 +1593,7 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
         <button type="button" data-mx="game" aria-pressed="false" style="--mc:#fbbf24"><span class="mxMedTop"><span class="mxDot" aria-hidden="true"></span><span class="mxMedLbl">Games</span></span><span class="mxMedCount"></span></button>
         <button type="button" data-mx="book" aria-pressed="false" style="--mc:#4ade80"><span class="mxMedTop"><span class="mxDot" aria-hidden="true"></span><span class="mxMedLbl">Books</span></span><span class="mxMedCount"></span></button>
       </div>
-      <label class="flex items-center gap-1.5 text-[11px] cursor-pointer shrink-0" style="color:#86efac"><input type="checkbox" id="matrixOwnedOnly" class="accent-emerald-500"/> ◆ Owned only</label>
+      <button type="button" id="matrixOwnBtn" data-own="all" aria-pressed="false" title="Ownership: showing every work. Click to show only works you own." aria-label="Ownership: showing every work. Click to show only works you own."><span class="mxOwnBox" aria-hidden="true"></span><span class="mxOwnLbl">Owned only</span><span class="mxOwnSteps" aria-hidden="true"><i></i><i></i><i></i></span></button>
       <p id="matrixMedNote" class="text-[10.5px] text-slate-500" aria-live="polite"></p>
     </div>
   </div>
