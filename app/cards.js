@@ -52,12 +52,15 @@ function scoreRowHTML(lbl,v,color){
 
 function slugify(s){return s.replace(/&[a-z]+;/gi,' ').replace(/[^\w\s-]/g,'').trim().toLowerCase().replace(/\s+/g,'-');}
 
-// A single Reference Matrices row -- takes the item, its rank and the [value,color] columns to
-// draw, and reads nothing else.
-function matrixRow(it,i,cols){const k=KM[it.kind];
+// A single Reference Matrices row -- takes the item, its rank (0-based), the [value,color] columns
+// to draw and whether that rank is shared, and reads nothing else. "est." marks a work whose indices
+// have not been scored against the rubric yet (provStamp.indices "unscored", i.e. a recent addition
+// still on early estimates), so where it ranks is provisional.
+function matrixRow(it,i,cols,tie){const k=KM[it.kind];
+ const est=it.provStamp&&it.provStamp.indices==='unscored';
  return '<div class="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-slate-800/50 last:border-0 hover:bg-slate-800/20 goatJump cursor-pointer" data-q="'+esc(it.title)+'" data-kind="'+it.kind+'" title="Open in Global Controller">'
- +'<span class="text-[10px] text-slate-500 w-6 tabular-nums">'+String(i+1).padStart(2,'0')+'</span>'
+ +'<span class="mxRank text-[10px] text-slate-500 w-7 tabular-nums shrink-0'+(tie?' mxTie':'')+'"'+(tie?' title="Tied on every score shown"':'')+'>'+(tie?'=':'')+String(i+1).padStart(2,'0')+'</span>'
  +'<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:'+k.c+'"></span>'
- +'<span class="flex-1 min-w-0 truncate text-[12px] text-slate-200" title="'+esc(it.title)+' · '+esc(it.creator)+'">'+esc(it.title)+' <span class="text-slate-500 text-[10px]">'+it.year+'</span>'+(it.owned?' <span style="color:#4ade80;font-size:9px;font-weight:700" title="Owned">✓</span>':'')+'</span>'
+ +'<span class="mxTitle flex-1 min-w-0 truncate text-[12px] text-slate-200" title="'+esc(it.title)+' · '+esc(it.creator)+'">'+esc(it.title)+' <span class="text-slate-500 text-[10px]">'+it.year+'</span>'+(it.owned?' <span style="color:#4ade80;font-size:9px;font-weight:700" title="Owned">✓</span>':'')+(est?' <span class="mxEst" title="Early estimate: this work\'s scores have not been fully scored yet, so its place here may move">est.</span>':'')+'</span>'
  +cols.map(c=>'<span class="flex items-center gap-1 sm:gap-1.5 w-14 sm:w-24 shrink-0"><span class="bar flex-1"><i style="width:'+c[0]+'%;background:'+c[1]+'"></i></span><span class="text-[9.5px] sm:text-[10px] tabular-nums text-slate-400 w-5 text-right">'+c[0]+'</span></span>').join('')
  +'</div>';}

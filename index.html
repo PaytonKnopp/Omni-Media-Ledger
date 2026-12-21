@@ -154,6 +154,10 @@ details[open]>.collSum .collCaret{transform:rotate(90deg)}
 #matrixWrap .mxEmpty{align-self:start;opacity:.8}
 #matrixWrap .mxEmptyMsg{font-style:italic}
 #matrixNav .mxNavNone{opacity:.42}
+/* Matrices rows: a shared rank reads "=05" in a brighter tone, and "est." flags a work still on early
+   estimates (a recent addition not yet scored against the rubric), so its place may move. */
+#matrixWrap .mxTie{color:var(--text-dim)}
+#matrixWrap .mxEst{display:inline-block;vertical-align:1px;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1;color:#fbbf24;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.08);border-radius:4px;padding:2px 4px;cursor:help}
 #matrixNav .mxNavNone:hover{opacity:.8}
 /* Media Type is multi-select, so two picked kinds can sit side by side -- keep a hairline between them. */
 #typeSeg button.on+button.on{box-shadow:inset 1px 0 0 var(--panel-2)}
@@ -760,6 +764,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  #matrixMedSeg .mxMedCount{font-size:9px;line-height:1}
  #matrixMedNote{margin:0;text-align:center}
  #matrixNav .matrixNavLink{white-space:normal;max-width:100%}
+ /* Matrices rows on a phone: two or three score columns leave a title ~110px, so one truncated line
+    read "Dune: Part ..." for every sequel. Let it wrap instead (clamped at three lines, so a very long
+    title still ends in an ellipsis rather than growing the row). */
+ #matrixWrap .mxTitle{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:1.3;overflow-wrap:anywhere}
+ #matrixWrap .mxRank{width:1.45rem}
 
  /* Visualization Suite chart A's "Show All/Film/TV/Game/Book" medium filter + min-critical-score
     slider: a single flat flex-wrap row that, on a phone, wrapped the 5 count-suffixed buttons
@@ -1126,6 +1135,8 @@ body[data-theme="outer-wilds"]{--bg:#0e0a09;--panel:#181010;--panel-2:#120c0b;--
       <div class="tipCatHead">Reference Matrices</div>
       <div class="tipCatBody">
         <div class="tipItem">🏆 <strong class="text-slate-100">Each bracket is a themed leaderboard</strong> — 4K Reference Tier, Cosmic Dread, Iconic, Tearjerker, and many more — ranked by the index named in its subtitle. Personal GOAT-match rankings live on the GOAT Profile tab instead, so these stay canonical rather than duplicating that.</div>
+        <div class="tipItem">⚖️ <strong class="text-slate-100">Ties are shown as ties.</strong> Works level on every score in a row share a rank, marked "=" (=07, =07, =07, then 10). Otherwise, works level on the bracket's main score are ordered by its other columns, then overall score, then critic score. The brackets read the live corpus, so a new release joins them as soon as it is added to your ledger.</div>
+        <div class="tipItem">🟨 <strong class="text-slate-100">"EST."</strong> marks a recent addition whose scores are still early estimates (not yet scored against the rubric, and for a new film, before its disc is out), so its place may move once it is fully scored.</div>
         <div class="tipItem">🧭 <strong class="text-slate-100">"Jump to a bracket"</strong> up top is a searchable pill nav so you can reach any of the 22 brackets without scrolling past the rest; "◆ Owned only" filters every bracket down to just what's in your collection at once; click it again for "○ Not owned" (only what you don't have yet, handy for what to pick up next), and once more to show everything again.</div>
         <div class="tipItem">🎬 <strong class="text-slate-100">The Movies / TV / Games / Books buttons</strong> show every bracket for one medium at a time, so "Movies" lists the best films in each bracket, ranked among films. Each button's number is how many works of that medium make at least one bracket. They combine with the ownership button, and "All" brings every medium back.</div>
       </div>
