@@ -2488,3 +2488,11 @@ the sample as `m2035`. The owner confirmed they do not own it. `t144` is now in 
 (`app/format.js`): at boot its ownership is removed from any saved profile (the `media_status` row is
 cleared through the same diff as the retired-id remap) instead of following `RETIRED_WORK_IDS` onto
 `m2035`; a rating or tier on `t144` still moves to the film. The sample no longer owns it.
+
+**2026-12-22.** Refreshed `data/pk-sample.js` from the latest profile export with
+`scripts/update-pk-sample.js`. Owned: added Star Maker (`b539`, Paperback). Creator boosts: Alfonso Cuarón
+went from -9 to -5; new boosts of -4 for Joseph Bennett & Charles Huettner and Square (Hironobu
+Sakaguchi). Tiers, ratings, Cosmic Horror picks and the watchlist did not change. The export still carried
+Dune: Part Three (`c02`) on its watchlist, which the 2026-12-21 quarterly refresh removed from
+`data/contenders.js`, so the script refused it as unknown (and `--drop-unknown` would have left the
+watchlist numbered from 2). It now takes such ids off the watchlist itself, before renumbering.
