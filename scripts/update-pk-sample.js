@@ -18,7 +18,8 @@
  * Account-only state is left out: pkSampleOrigin (the app sets it on the copy) and pkWatchlistSeen
  * (bookkeeping for syncPkWatchlist). The app's boot remap (app/format.js) is applied: ids in
  * RETIRED_WORK_IDS move to the record they became, and ownership in DROPPED_OWNED_IDS is removed.
- * Contenders that are out now (released into the corpus, or marked Released) leave the watchlist,
+ * Contenders that are out now (released into the corpus, or marked Released), and ones no longer in
+ * data/contenders.js at all (a quarterly refresh removes released entries), leave the watchlist,
  * and the rest are renumbered 1..n in their order, since the sample's watchlist is what new
  * accounts start from and what syncPkWatchlist offers existing ones.
  *
@@ -94,14 +95,11 @@ function loadTitles() {
   return titles;
 }
 
-// Contenders that are out now, the same test as isOutNow() in app/ledger-app.js.
-function outNowContenders() {
+// Every contender by id. outNow is the same test as isOutNow() in app/ledger-app.js.
+function loadContenders() {
   const src = fs.readFileSync(path.join(ROOT, 'data', 'contenders.js'), 'utf8');
-  const out = new Map();
-  for (const c of new Function(src + '\nreturn contenders;')()) {
-    if (c.migratedTo || /^Released/.test(c.window || '')) out.set(String(c.id), c.title);
-  }
-  return out;
+  return new Map(new Function(src + '\nreturn contenders;')().map(c =>
+    [String(c.id), { title: c.title, outNow: !!c.migratedTo || /^Released/.test(c.window || '') }]));
 }
 
 // Applies the app's boot remap to the profile in place, and says what it did.
@@ -123,13 +121,18 @@ function remapLikeTheApp(profile) {
   return notes;
 }
 
-// Takes out-now contenders off the watchlist and renumbers the rest 1..n in order, in place.
+// Takes contenders that are out now, or gone from data/contenders.js, off the watchlist and
+// renumbers the rest 1..n in order, in place. A saved account keeps the id of a contender the
+// quarterly refresh has removed, so every later export carries it. Only contender ids (c + digits)
+// are treated that way: anything else unknown is still refused by the corpus check in main().
 function tidyWatchlist(profile) {
   const wl = profile.watchlist;
   if (!wl || typeof wl !== 'object' || Array.isArray(wl)) return [];
-  const outNow = outNowContenders();
-  const dropped = Object.keys(wl).filter(id => outNow.has(id)).map(id => outNow.get(id) + ' [' + id + ']');
-  const kept = Object.keys(wl).filter(id => !outNow.has(id)).sort((a, b) => (Number(wl[a]) || 0) - (Number(wl[b]) || 0));
+  const known = loadContenders();
+  const leaves = id => (known.has(id) ? known.get(id).outNow : /^c\d+$/.test(id));
+  const dropped = Object.keys(wl).filter(leaves)
+    .map(id => (known.has(id) ? known.get(id).title + ', out now' : 'no longer in data/contenders.js') + ' [' + id + ']');
+  const kept = Object.keys(wl).filter(id => !leaves(id)).sort((a, b) => (Number(wl[a]) || 0) - (Number(wl[b]) || 0));
   profile.watchlist = Object.fromEntries(kept.map((id, i) => [id, i + 1]));
   return dropped;
 }
@@ -231,7 +234,7 @@ async function main() {
   if (remapped.length) console.log('Applied the app\'s boot remap (app/format.js):\n    ' + remapped.join('\n    '));
   const droppedFromWatchlist = tidyWatchlist(profile);
   if (droppedFromWatchlist.length) {
-    console.log('Took ' + droppedFromWatchlist.length + ' released contender(s) off the watchlist:\n    ' + droppedFromWatchlist.join('\n    '));
+    console.log('Took ' + droppedFromWatchlist.length + ' contender(s) off the watchlist:\n    ' + droppedFromWatchlist.join('\n    '));
   }
 
   if (!TASTE_FIELDS.some(k => idsOf(profile, ID_FIELDS.find(f => f.key === k)).length)) {

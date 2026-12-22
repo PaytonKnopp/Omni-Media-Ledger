@@ -370,7 +370,8 @@ leaves them out); `validate-corpus` re-checks the same things on every run. It a
 without hand edits: account-only fields (`pkSampleOrigin`, `pkWatchlistSeen`) are left out, the app's
 boot remap (`remapRetiredIds` in `app/format.js`) is applied, so ids in `RETIRED_WORK_IDS` move to the
 record they became and ownership in `DROPPED_OWNED_IDS` is removed, and contenders that are out now
-(`migratedTo` or a "Released" window) leave the watchlist, which is renumbered 1..n.
+(`migratedTo` or a "Released" window), or that a quarterly refresh has since removed from
+`data/contenders.js`, leave the watchlist, which is renumbered 1..n.
 
 **Adding a synced setting** — add the key to `TRACKED` in `index.html`. It is merged as one value
 (newest edit wins) unless it is JSON worth merging entry by entry, in which case teach
