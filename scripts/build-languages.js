@@ -45,6 +45,7 @@ const DISPUTED = {
   m268: ['fr', 'TMDB gives The Battle of Algiers original_language it (the producing country), which is not among its own spoken languages (ar, en, fr); Wikidata lists the same three. Its dialogue is French and Arabic'],
   m2667: ['en', 'Postcard from Earth (2023), Aronofsky\'s film for the Las Vegas Sphere, is not on TMDB under its IMDb id or title; its narration is in English'],
   m1879: ['en', 'Apocalypse Now Redux is the extended cut of Apocalypse Now (TMDB: en); TMDB has no separate entry for it'],
+  m90: ['en', 'TMDB changed Possession (1981) from original_language en to fr in late December 2026; Wikidata still lists only en as the original language, and en is first among the spoken languages on TMDB'],
   t315: ['en', 'Looney Tunes is the Warner Bros. theatrical shorts; TMDB has no entry for the collection under this title, and lists every Looney Tunes series it has as en'],
   t316: ['en', 'Tom and Jerry is the MGM theatrical shorts; TMDB has no entry for the collection under this title, and lists every Tom and Jerry series it has as en'],
   // Books
