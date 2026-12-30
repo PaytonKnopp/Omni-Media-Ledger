@@ -61,7 +61,7 @@ const SERIES_DEFS=[
  {name:"Willy Wonka",kind:"movie",members:["Willy Wonka & the Chocolate Factory","Charlie and the Chocolate Factory","Wonka"],total:3},
  {name:"Scream",kind:"movie",members:["Scream","Scream (2022)","Scream 2","Scream 3","Scream 4","Scream VI"],total:6},
  {name:"Planet of the Apes",kind:"movie",members:["Planet of the Apes","Rise of the Planet of the Apes","Dawn of the Planet of the Apes","War for the Planet of the Apes"],total:4},
- {name:"Transformers",kind:"movie",members:["Transformers","Transformers: Revenge of the Fallen","Transformers: Dark of the Moon"],total:3},
+ {name:"Transformers",kind:"movie",members:["Transformers","Transformers: Revenge of the Fallen","Transformers: Dark of the Moon","The Transformers: The Movie"],total:4},
  {name:"Kung Fu Panda",kind:"movie",members:["Kung Fu Panda","Kung Fu Panda 2","Kung Fu Panda 3"],total:3},
  {name:"How to Train Your Dragon",kind:"movie",members:["How to Train Your Dragon","How to Train Your Dragon 2","How to Train Your Dragon: The Hidden World"],total:3},
  {name:"Despicable Me",kind:"movie",members:["Despicable Me","Despicable Me 2","Despicable Me 3","Minions"],total:4},
