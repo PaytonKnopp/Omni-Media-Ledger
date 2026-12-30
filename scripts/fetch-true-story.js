@@ -22,12 +22,15 @@
  * USAGE
  *   node scripts/fetch-true-story.js --out evidence/true-story-film-tv-<date>.json
  *   (Node reads HTTPS_PROXY only with NODE_USE_ENV_PROXY=1 -- set it when a proxy carries the key.)
- *   node scripts/fetch-true-story.js --out <file> --limit 20        # first 20 of each medium
+ *   Looks up only works not on file yet; the whole corpus with --full, or by itself when the last
+ *   full pack is over 90 days old (scripts/evidence-packs.js).
+ *   --limit N   first N of each medium
  */
 
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { readPacks, planRun, writePack } = require('./evidence-packs.js');
 const ROOT = path.resolve(__dirname, '..');
 
 const TMDB_ATTRIBUTION = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
@@ -104,23 +107,26 @@ async function main() {
   const arg = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
   const outFile = arg('--out');
   const limit = Number(arg('--limit')) || Infinity;
-  if (!outFile) { console.error('usage: node scripts/fetch-true-story.js --out <file> [--limit N]'); process.exit(2); }
+  if (!outFile) { console.error('usage: node scripts/fetch-true-story.js --out <file> [--full] [--limit N]'); process.exit(2); }
 
-  const items = [
+  const all = [
     ...loadSection('data/movies.js', 'movies').slice(0, limit).map(work => ({ work, medium: 'movie' })),
     ...loadSection('data/tv.js', 'tvShows').slice(0, limit).map(work => ({ work, medium: 'tv' })),
   ];
+  const generated = new Date().toISOString().slice(0, 10);
+  const plan = planRun(all.map(it => it.work), readPacks('true-story-film-tv'), { full: args.includes('--full'), today: generated });
+  console.log((plan.full ? 'full run' : 'new works only') + ' (' + plan.why + ')');
+  if (!plan.works.length) { console.log('every work is already on file; nothing written'); return; }
+  const wanted = new Set(plan.works);
+  const items = all.filter(it => wanted.has(it.work));
   const works = await runPool(items, 8, it => lookup(it.work, it.medium));
   const pack = {
-    generated: new Date().toISOString().slice(0, 10),
+    generated,
     attribution: TMDB_ATTRIBUTION,
     source: 'TMDB keywords, resolved from each record\'s IMDb id',
     signalKeywords: SIGNAL_KEYWORDS,
-    works,
   };
-  // One work per line: a re-run diffs as the handful of works whose keywords changed.
-  const head = JSON.stringify(Object.assign({}, pack, { works: [] }), null, 1).replace(/\[\]\n\}$/, '');
-  fs.writeFileSync(path.resolve(outFile), head + '[\n' + works.map(w => JSON.stringify(w)).join(',\n') + '\n]\n}\n');
+  writePack(outFile, pack, works, !plan.full || limit !== Infinity);
   const flagged = works.filter(w => w.signals && w.signals.length).length;
   const missed = works.filter(w => w.missed);
   console.log(works.length + ' works looked up, ' + flagged + ' with a true-story keyword, ' + missed.length + ' missed');
