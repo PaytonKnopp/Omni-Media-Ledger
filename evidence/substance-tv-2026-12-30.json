@@ -1,0 +1,48 @@
+{
+ "medium": "tv",
+ "generated": "2026-12-30T18:11:40.265Z",
+ "offline": false,
+ "includesProse": false,
+ "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+ "works": [
+  {
+   "id": "t530",
+   "title": "Initial D",
+   "year": 1998,
+   "corpusGenres": [
+    "Anime",
+    "Sports",
+    "Action"
+   ],
+   "tags": [
+    "car race",
+    "street race",
+    "racing",
+    "drifting",
+    "based on manga",
+    "delivery boy",
+    "seinen",
+    "anime",
+    "prodigy",
+    "motorsport",
+    "japan car culture",
+    "mountain road",
+    "gunma, japan"
+   ],
+   "sourceGenres": [
+    "animation",
+    "action & adventure",
+    "drama"
+   ],
+   "sources": [
+    {
+     "src": "TMDB",
+     "matchedTitle": "Initial D",
+     "url": "https://api.themoviedb.org/3/tv/40424"
+    }
+   ],
+   "missed": [],
+   "coverage": 13
+  }
+ ]
+}

@@ -44,12 +44,15 @@
  *   node scripts/fetch-language.js --medium film-tv --out evidence/language-film-tv-<date>.json
  *   node scripts/fetch-language.js --medium book --out evidence/language-book-<date>.json
  *   (Node reads HTTPS_PROXY only with NODE_USE_ENV_PROXY=1 -- set it when a proxy carries the key.)
+ *   Looks up only works not on file yet; every work with --full, or by itself when the last full
+ *   pack is over 90 days old (scripts/evidence-packs.js).
  *   --limit N   first N of each medium
  */
 
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { readPacks, planRun, writePack } = require('./evidence-packs.js');
 const ROOT = path.resolve(__dirname, '..');
 
 const TMDB_ATTRIBUTION = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
@@ -356,10 +359,8 @@ function pick(d) {
 
 /* -------------------------------------- main -------------------------------------- */
 
-function write(outFile, pack, works) {
-  // One work per line: a re-run diffs as the handful of works whose answer changed.
-  const head = JSON.stringify(Object.assign({}, pack, { works: [] }), null, 1).replace(/\[\]\n\}$/, '');
-  fs.writeFileSync(path.resolve(outFile), head + '[\n' + works.map(w => JSON.stringify(w)).join(',\n') + '\n]\n}\n');
+function write(outFile, pack, works, partial) {
+  writePack(outFile, pack, works, partial);
   const missed = works.filter(w => w.missed);
   console.log(works.length + ' works looked up, ' + missed.length + ' missed');
   missed.forEach(w => console.log('  missed ' + w.id + ' ' + w.title + ': ' + w.missed));
@@ -372,16 +373,25 @@ async function main() {
   const medium = arg('--medium');
   const limit = Number(arg('--limit')) || Infinity;
   if (!outFile || !['film-tv', 'book'].includes(medium)) {
-    console.error('usage: node scripts/fetch-language.js --medium film-tv|book --out <file> [--limit N]');
+    console.error('usage: node scripts/fetch-language.js --medium film-tv|book --out <file> [--full] [--limit N]');
     process.exit(2);
   }
   const generated = new Date().toISOString().slice(0, 10);
+  const planFor = all => {
+    const plan = planRun(all, readPacks('language-' + medium), { full: args.includes('--full'), today: generated });
+    console.log((plan.full ? 'full run' : 'new works only') + ' (' + plan.why + ')');
+    if (!plan.works.length) console.log('every work is already on file; nothing written');
+    return Object.assign(plan, { partial: !plan.full || limit !== Infinity });
+  };
   if (medium === 'film-tv') {
-    const items = [
+    const all = [
       ...loadSection('data/movies.js', 'movies').slice(0, limit).map(work => ({ work, medium: 'movie' })),
       ...loadSection('data/tv.js', 'tvShows').slice(0, limit).map(work => ({ work, medium: 'tv' })),
     ];
-    const works = await runPool(items, 8, lookupFilmTv);
+    const plan = planFor(all.map(it => it.work));
+    if (!plan.works.length) return;
+    const wanted = new Set(plan.works);
+    const works = await runPool(all.filter(it => wanted.has(it.work)), 8, lookupFilmTv);
     // The second opinion: Wikidata's P364 on the item carrying the same IMDb id (P345). The build
     // takes TMDB's answer and lists every work where the two disagree, so a crowd-edited slip on
     // either side is seen and settled in DISPUTED rather than shipped.
@@ -404,16 +414,16 @@ async function main() {
       generated, attribution: TMDB_ATTRIBUTION,
       source: 'TMDB original_language (ISO 639-1) and spoken_languages, resolved from each record\'s IMDb id; ' +
         'wdLangs: Wikidata P364 on the item with the same IMDb id, a second opinion',
-      works: [],
-    }, works);
+    }, works, plan.partial);
   } else {
-    const works = await lookupBooks(loadSection('data/books.js', 'books').slice(0, limit));
+    const plan = planFor(loadSection('data/books.js', 'books').slice(0, limit));
+    if (!plan.works.length) return;
+    const works = await lookupBooks(plan.works);
     write(outFile, {
       generated,
       source: 'Wikidata: P364 original language, P407 language of work, P6886 author\'s writing language; ' +
         'on the item the book\'s fact evidence links, or one found by title whose author matches',
-      works: [],
-    }, works);
+    }, works, plan.partial);
   }
 }
 

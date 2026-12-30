@@ -1,0 +1,76 @@
+{
+ "medium": "movie",
+ "generated": "2026-12-30T18:11:40.432Z",
+ "offline": false,
+ "includesProse": false,
+ "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+ "works": [
+  {
+   "id": "m2696",
+   "title": "Le Mans",
+   "year": 1971,
+   "corpusGenres": [
+    "Sports",
+    "Drama"
+   ],
+   "tags": [
+    "sense of guilt",
+    "road trip",
+    "le mans",
+    "race car driver",
+    "race car crash",
+    "motorsport",
+    "factual",
+    "enthusiastic"
+   ],
+   "sourceGenres": [
+    "action",
+    "drama"
+   ],
+   "sources": [
+    {
+     "src": "TMDB",
+     "matchedTitle": "Le Mans",
+     "url": "https://api.themoviedb.org/3/movie/5920"
+    }
+   ],
+   "missed": [],
+   "coverage": 8
+  },
+  {
+   "id": "m2697",
+   "title": "The Transformers: The Movie",
+   "year": 1986,
+   "corpusGenres": [
+    "Animation",
+    "Sci-Fi",
+    "Action"
+   ],
+   "tags": [
+    "transformation",
+    "based on cartoon",
+    "based on toy",
+    "robot",
+    "taunting",
+    "war",
+    "depressing"
+   ],
+   "sourceGenres": [
+    "animation",
+    "science fiction",
+    "action",
+    "adventure",
+    "family"
+   ],
+   "sources": [
+    {
+     "src": "TMDB",
+     "matchedTitle": "The Transformers: The Movie",
+     "url": "https://api.themoviedb.org/3/movie/1857"
+    }
+   ],
+   "missed": [],
+   "coverage": 7
+  }
+ ]
+}

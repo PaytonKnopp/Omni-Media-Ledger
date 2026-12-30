@@ -393,6 +393,13 @@ node scripts/build-languages.js --report
 and every work left without a language; settle the wrong ones in its `DISPUTED`, with the reason.
 `npm run test-fast` fails while `data/languages.js` is stale.
 
+**New works only.** Both fetch scripts look up only the works not on file yet and write a small pack
+marked `"partial": true`; the builds read the newest full pack with every later partial pack over it
+(`scripts/evidence-packs.js`). Catalogues change their answers, so once the newest full pack is over
+90 days old the next run looks everything up again by itself; `--full` forces that. A full run can
+flip an existing work's answer, so read the data diff before committing it. Never delete the full
+pack or a partial pack newer than it: the builds need them.
+
 **On size.** Three ceilings bind at different points: the scoring hot path is O(n) and fine past
 50,000; the practical limit is boot cost, since every `data/*.js` parses on every page load, and
 ~10,000 records is where a no-build-step app starts to need chunked loading; and recommendation
