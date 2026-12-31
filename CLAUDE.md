@@ -66,6 +66,11 @@ full suite runs only when the user asks for it.
   "Released Month D, YYYY" (and `verified` to today). The next Refresh Ledger run adds it to the
   corpus and sets `migratedTo`; only an entry carrying `migratedTo` is removed, by the quarterly
   refresh after that. A cancelled personal entry stays, with window "Cancelled (reason)".
+- **An entry with `ledgerId`** (The Cleaving Stone -> `b171`) already has a corpus record, entered
+  before release with estimated scores. "Skip anything already in the corpus" does not apply to it:
+  when it releases, the Refresh Ledger run updates that record in place (year, publisher, pages,
+  scores, `prov`) and sets `migratedTo` to the same id. Never add a second record, and never drop
+  `ledgerId`.
 - Never add or remove the `personal` field, never edit `data/pk-sample.js` from a refresh, and
   never add a second entry with the same title as an existing one (personal or shared).
 - `node scripts/validate-corpus.js` (part of `test-fast`) checks these rules in its

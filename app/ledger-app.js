@@ -1476,11 +1476,13 @@ function contenderFranchiseKey(title){
  return k.length>=4?k:'';
 }
 /* The library works in a contender's franchise, worked out once per contender (titles never
-   change at runtime). Its own released record, once it has one, is left out. */
+   change at runtime). Its own record is left out: the released one (migratedTo), or one entered
+   before it came out (ledgerId), so a title is never a reason to look forward to itself. */
+function isOwnRecord(c,x){return x.id===c.migratedTo||x.id===c.ledgerId;}
 function contenderFranchise(c){
  if(c._fam)return c._fam;
  var k=contenderFranchiseKey(c.title);
- c._fam=k?ALL.filter(function(x){return x.id!==c.migratedTo&&(x.title===k||x.title.indexOf(k+':')===0||x.title.indexOf(k+' ')===0);}):[];
+ c._fam=k?ALL.filter(function(x){return !isOwnRecord(c,x)&&(x.title===k||x.title.indexOf(k+':')===0||x.title.indexOf(k+' ')===0);}):[];
  return c._fam;
 }
 function anticipationScore(c){
@@ -1504,7 +1506,7 @@ function anticipationScore(c){
  var inPantheon=(directorsPantheon.some(function(d){return creditMatches(lead,d.name);})||gamingAuteurs.some(function(a){return creditMatches(lead,a.name);})||(typeof authorsPantheon!=='undefined'&&authorsPantheon.some(function(a){return creditMatches(lead,a.name);})));
  if(inPantheon){pull=Math.max(pull,8);if(!reasons.length)reasons.push(lead+' is in the Creator Archives pantheon');}
  // do you own / love works by this lead already?
- var byLead=ALL.filter(function(x){return x.creator&&lead&&x.creator.indexOf(lead)>=0;});
+ var byLead=ALL.filter(function(x){return !isOwnRecord(c,x)&&x.creator&&lead&&x.creator.indexOf(lead)>=0;});
  var ownedByLead=byLead.filter(function(x){return x.owned;}).length;
  /* Their best work, not their average. A mean over a long catalogue says more about how much
     filler a prolific creator has than about what their next major project is likely to be worth
@@ -5046,7 +5048,7 @@ function handleProfileEditClick(btn){
    No longer surfaced in the header (it fell too far behind real changes to be worth showing), but
    kept here as the project's own record. Bump APP_VERSION and add a CHANGELOG entry whenever a
    change is worth remembering; cosmetic tweaks don't need a bump. */
-const APP_VERSION='1.58.1';
+const APP_VERSION='1.58.2';
 // CHANGELOG (the in-app version history) lives in data/changelog.js.
 
 /* ===== Suggestion box: shared Supabase table, visible to everyone =====
