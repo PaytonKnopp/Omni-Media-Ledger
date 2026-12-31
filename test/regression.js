@@ -2905,6 +2905,13 @@ async function runContendersWatchlistFlow(browser, file) {
         undated.includes(true) && !undated.slice(undated.indexOf(true)).includes(false) &&
         await page.evaluate(() => window.contenderView.windowSortKey('TBA (as of mid-2026)') === Infinity &&
           window.contenderView.windowSortKey('2028 (delayed from 2027)') === window.contenderView.windowSortKey('2028')), JSON.stringify(undated));
+      // A title entered in the library before release (ledgerId) must not vouch for itself.
+      const selfCited = await page.evaluate(() => contenders.filter(c => c.ledgerId && !c.migratedTo).map(c => {
+        const card = document.querySelector('.contCard[data-cid="' + c.id + '"]');
+        return { id: c.id, shown: !!card, cites: !!card && card.textContent.includes('you own or love ' + c.title) };
+      }));
+      check('PK Sample: an upcoming title already in the library is not a reason for its own For You score',
+        selfCited.length > 0 && selfCited.every(x => x.shown && !x.cites), JSON.stringify(selfCited));
       check('the Contenders header tile counts what this profile can see that is still to come', r.tile === r.upcoming);
       // ♡ on a shared card lifts it into the area and saves it; ♡ again puts it back.
       const pick = await page.evaluate(() => { const b = document.querySelector('#contenderGrid .contWatchBtn[aria-pressed="false"]'); return b && b.dataset.cid; });

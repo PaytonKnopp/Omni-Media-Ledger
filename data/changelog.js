@@ -3,6 +3,10 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.58.2',date:'2026-12-31',summary:'Contenders Ledger: The Cleaving Stone, John Langan\u2019s return to the world of The Fisherman, joins PK\u2019s watchlist.',notes:[
+  'The PK Sample\u2019s watchlist gains The Cleaving Stone, listed for September 28, 2027. Accounts that started from the sample pick it up the next time Contenders opens.',
+  'For You no longer counts an upcoming title\u2019s own early entry in the library as a reason to look forward to it.'
+ ]},
  {v:'1.58.1',date:'2026-12-31',summary:'Contenders Ledger: titles with no release date no longer jump to the top of Your Watchlist.',notes:[
   'What Happens at Night and Physint have no release date, but a year in the note beside \u201cTBA\u201d was read as one, so they sorted as if they were next. They now come after everything with a date, in Your Watchlist and under Soonest Window.',
   'The PK Sample matches PK\u2019s collection as of today: Sleepy Hollow added, and fourteen editions updated.'

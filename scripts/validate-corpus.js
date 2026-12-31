@@ -779,6 +779,18 @@ console.log('\n=== PK Sample ===');
     const badVerified = cont.filter(c => c.verified !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(c.verified));
     check('every verified date is YYYY-MM-DD', !badVerified.length);
     detail(badVerified.map(c => c.id + ' ' + c.verified));
+    // A title the corpus already holds (entered before release) must say so with ledgerId, so its
+    // release updates that record instead of adding a second one.
+    const KIND = { Film: loaded.movies, TV: loaded.tvShows, Game: loaded.videoGames, Book: loaded.books };
+    const badLink = cont.filter(c => c.ledgerId !== undefined &&
+      (!(KIND[c.medium] || []).some(w => w.id === c.ledgerId && norm(w.title) === norm(c.title)) ||
+       (c.migratedTo && c.migratedTo !== c.ledgerId)));
+    check('every ledgerId is the corpus record of that same title, and migratedTo agrees with it', !badLink.length);
+    detail(badLink.map(c => c.id + ' ' + c.title + ' -> ' + c.ledgerId));
+    const unlinked = cont.filter(c => !c.ledgerId && !c.migratedTo).map(c => [c, (KIND[c.medium] || []).find(w =>
+      norm(w.title) === norm(c.title) && w.creator && c.creativeLead.includes(w.creator))]).filter(p => p[1]);
+    check('a contender already in the corpus carries its record as ledgerId', !unlinked.length);
+    detail(unlinked.map(([c, w]) => c.id + ' ' + c.title + ': add "ledgerId":"' + w.id + '"'));
     // Released (waiting for the next Refresh Ledger run to bring it into the corpus) and Cancelled
     // entries are kept for the record but are not upcoming, so they don't take one of the 50 places.
     const sharedUpcoming = cont.filter(c => !c.personal && !c.migratedTo && !/^(Released|Cancelled)/.test(c.window || ''));
