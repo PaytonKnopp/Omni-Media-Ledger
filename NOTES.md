@@ -2506,3 +2506,9 @@ creator boost of -4 for Noah Hawley and book-creator boost of -4 for N.K. Jemisi
 Horror picks and the watchlist did not change. The browser suite's cloud account flow was failing on
 master at the same time; the cause was the test browser losing `file://` storage, and the suite now runs
 over http (ARCHITECTURE.md, "Testing").
+
+**2026-12-31 (second export).** Refreshed `data/pk-sample.js` from a newer profile export with
+`scripts/update-pk-sample.js`. One change: The Legend of Sleepy Hollow (`b1811`, Paperback) was added to the
+owned books. Tiers, ratings, formats, boosts, Cosmic Horror picks and the watchlist did not change; the
+export already carried The Cleaving Stone (`c108`) on its watchlist. It still carried Dune: Part Three
+(`c02`), which the script took off.
