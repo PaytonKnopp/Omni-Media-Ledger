@@ -3,6 +3,10 @@
 // entry whenever a change reaches users.
 'use strict';
 const CHANGELOG=[
+ {v:'1.58.1',date:'2026-12-31',summary:'Contenders Ledger: titles with no release date no longer jump to the top of Your Watchlist.',notes:[
+  'What Happens at Night and Physint have no release date, but a year in the note beside \u201cTBA\u201d was read as one, so they sorted as if they were next. They now come after everything with a date, in Your Watchlist and under Soonest Window.',
+  'The PK Sample matches PK\u2019s collection as of today: Sleepy Hollow added, and fourteen editions updated.'
+ ]},
  {v:'1.58.0',date:'2026-12-18',summary:'Contenders Ledger: Your Watchlist gets its own area at the top, and the shared list below is the same 50 for everyone.',notes:[
   'Tap \u2661 Watchlist on any upcoming title to pin it to Your Watchlist, soonest release first, with a countdown once it has a date. Tap it again to take it off.',
   'When a title on your watchlist comes out, it leaves the list for an Out now link to its place in your ledger, where you can own, tier and rate it like anything else.',
