@@ -2496,3 +2496,13 @@ Sakaguchi). Tiers, ratings, Cosmic Horror picks and the watchlist did not change
 Dune: Part Three (`c02`) on its watchlist, which the 2026-12-21 quarterly refresh removed from
 `data/contenders.js`, so the script refused it as unknown (and `--drop-unknown` would have left the
 watchlist numbered from 2). It now takes such ids off the watchlist itself, before renumbering.
+
+**2026-12-31.** Refreshed `data/pk-sample.js` from the latest profile export with
+`scripts/update-pk-sample.js`. Owned: added Sleepy Hollow (`m1645`, 4K). Formats: thirteen films moved off
+DVD, to 4K (The Green Mile, One Flew Over the Cuckoo's Nest, The Truman Show, Catch Me If You Can, WALL-E)
+or Blu-ray (Sunshine, Walk the Line, The Aviator, Monty Python and the Holy Grail, 10 Things I Hate About
+You, Good Morning, Vietnam, Aladdin, The Lion King), and Westworld went from 4K to Blu-ray. Boosts: new
+creator boost of -4 for Noah Hawley and book-creator boost of -4 for N.K. Jemisin. Tiers, ratings, Cosmic
+Horror picks and the watchlist did not change. The browser suite's cloud account flow was failing on
+master at the same time; the cause was the test browser losing `file://` storage, and the suite now runs
+over http (ARCHITECTURE.md, "Testing").

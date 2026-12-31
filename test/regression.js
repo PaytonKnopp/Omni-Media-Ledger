@@ -35,6 +35,36 @@ const ONLY = ARGS.filter(a => a.startsWith('--only=')).map(a => a.slice('--only=
 const FILES = ARGS.filter(a => !a.startsWith('--'));
 const TARGETS = FILES.length ? FILES : ['index.html'];
 
+// ---- The app is served over http, never opened from file:// ----
+//
+// Chromium loses localStorage across reloads of a file:// page: a plain 6 MB page with none of this
+// app's code came back empty on 36 of 168 reloads and with older values on 14 more, against 0 of
+// 168 over http (2026-12-31, Chromium 159). That was this suite's chronic flake: the app rightly met
+// the empty page with its sign-in gate, and whichever check came next failed. Http is also what
+// everyone using the hosted app gets.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let SERVER = null;
+// The file a request path names, or null when it is not one of ours.
+function servedFile(urlPath) {
+  let u = decodeURIComponent(urlPath.split('?')[0]);
+  if (u.endsWith('/')) u += 'index.html';
+  const f = path.join(ROOT, u);
+  return f.startsWith(ROOT + path.sep) && fs.existsSync(f) && !fs.statSync(f).isDirectory()
+    ? { path: f, contentType: TYPES[path.extname(f)] || 'application/octet-stream' } : null;
+}
+async function startAppServer() {
+  SERVER = require('http').createServer((req, res) => {
+    const f = servedFile(req.url);
+    if (!f) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': f.contentType });
+    fs.createReadStream(f.path).pipe(res);
+  });
+  await new Promise(r => SERVER.listen(0, '127.0.0.1', r));
+}
+const appBase = () => 'http://127.0.0.1:' + SERVER.address().port + '/';
+// The address of a file in the repo, given its absolute path.
+const appUrl = (abs) => appBase() + path.relative(ROOT, abs).split(path.sep).join('/');
+
 let failures = 0, checksRun = 0;
 function check(label, cond) {
   checksRun++;
@@ -399,11 +429,14 @@ function instrumentBrowser(browser) {
     ctx.newPage = async (...a) => { const p = await newPage(...a); await throttle(p); return p; };
     return ctx;
   };
+  // Service workers off unless a flow asks (the offline one does): a cached page or script would
+  // carry over between checks, and a worker's requests skip page.route().
+  const opts = (o) => Object.assign({ serviceWorkers: 'block' }, o);
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (...a) => wrapContext(await newContext(...a));
+  browser.newContext = async (o) => wrapContext(await newContext(opts(o)));
   const newPage = browser.newPage.bind(browser);
-  browser.newPage = async (...a) => {
-    const p = await newPage(...a);
+  browser.newPage = async (o) => {
+    const p = await newPage(opts(o));
     await p.addInitScript(SETTLE_INSTRUMENT);
     await throttle(p);
     return p;
@@ -463,7 +496,7 @@ function syntaxCheck(file) {
 }
 
 async function runFile(browser, file) {
-  const full = 'file://' + path.join(ROOT, file);
+  const full = appUrl(path.join(ROOT, file));
 
   const syn = syntaxCheck(path.join(ROOT, file));
   check('script block parses without a syntax error', syn.ok);
@@ -1467,7 +1500,7 @@ async function runAccountFlow(browser, file) {
     page.on('pageerror', e => pageErrors.push(e.message));
     await page.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await page.addInitScript(MOCK_SUPABASE_SDK);
-    await page.goto('file://' + tmpPath);
+    await page.goto(appUrl(tmpPath));
     await waitForBoot(page);
     await settle(page);
 
@@ -1523,7 +1556,7 @@ async function runAccountFlow(browser, file) {
     // reload the delete-account flow triggers below) -- guard the seed so it only ever seeds an
     // empty store, rather than stomping real mutations back to the original seed on every reload.
     await page2.addInitScript(MOCK_SUPABASE_SDK + 'if(!localStorage.getItem("__mockDb"))localStorage.setItem("__mockDb", JSON.stringify({tables:{profiles:' + JSON.stringify({ smoketestuser: storedRow }) + ',suggestions:[],media_status:[]},upsertCalls:0,insertCalls:0,deleteCalls:0}));');
-    await page2.goto('file://' + tmpPath);
+    await page2.goto(appUrl(tmpPath));
     await waitForBoot(page2);
     await settle(page2);
     await page2.fill('#acctHandleInput', 'smoketestuser');
@@ -1540,7 +1573,7 @@ async function runAccountFlow(browser, file) {
     const pageR = await ctxR.newPage();
     await pageR.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await pageR.addInitScript(MOCK_SUPABASE_SDK + 'if(!localStorage.getItem("__mockDb"))localStorage.setItem("__mockDb", JSON.stringify({tables:{profiles:{recoverme:{handle:"recoverme",data:{}}},suggestions:[],media_status:[{handle:"recoverme",media_id:"m01",tier:"bronze",owned:false},{handle:"recoverme",media_id:"m02",tier:"gold",owned:true}]},upsertCalls:0,insertCalls:0,deleteCalls:0}));');
-    await pageR.goto('file://' + tmpPath);
+    await pageR.goto(appUrl(tmpPath));
     await settle(pageR);
     await pageR.fill('#acctHandleInput', 'recoverme');
     await pageR.click('#acctContinueBtn');
@@ -1561,7 +1594,7 @@ async function runAccountFlow(browser, file) {
     const pageN = await ctxN.newPage();
     await pageN.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await pageN.addInitScript(MOCK_SUPABASE_SDK + 'if(!localStorage.getItem("__mockDb"))localStorage.setItem("__mockDb", JSON.stringify({tables:{profiles:{},suggestions:[],media_status:[]},upsertCalls:0,insertCalls:0,deleteCalls:0}));');
-    await pageN.goto('file://' + tmpPath);
+    await pageN.goto(appUrl(tmpPath));
     await settle(pageN);
     await pageN.fill('#acctHandleInput', 'brandnew');
     await pageN.click('#acctContinueBtn');
@@ -1604,7 +1637,7 @@ async function runAccountFlow(browser, file) {
     const page3 = await ctx3.newPage();
     await page3.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await page3.addInitScript(MOCK_SUPABASE_SDK + 'if(!localStorage.getItem("__mockDb"))localStorage.setItem("__mockDb", JSON.stringify({tables:{profiles:' + JSON.stringify({ smoketestuser: storedRow }) + ',suggestions:[],media_status:[]},upsertCalls:0,insertCalls:0,deleteCalls:0,failNextProfileSelectOnce:true}));');
-    await page3.goto('file://' + tmpPath);
+    await page3.goto(appUrl(tmpPath));
     await waitForBoot(page3);
     await settle(page3);
     await page3.fill('#acctHandleInput', 'smoketestuser');
@@ -1761,10 +1794,7 @@ async function runAccountFlow(browser, file) {
     await pageO.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     // Signed in as the owner from the first load: the account's row and this device's copy of it are
     // seeded, so the app boots straight in. Reaching this state through the sign-in gate and
-    // onboarding cost a reload the check does not need (the start button saves, then reloads), and
-    // that reload was this flow's most frequent failure: the test browser occasionally hands a
-    // reloaded page an empty localStorage (ARCHITECTURE.md, "Testing"), which the app rightly meets
-    // with its sign-in gate -- so the owner's controls were never reached.
+    // onboarding would cost a reload the check does not need (the start button saves, then reloads).
     const ownerProfile = JSON.stringify({ ratings: {} });
     const ownerDb = { tables: { profiles: { payton: { handle: 'payton', data: { omniLedgerProfile: ownerProfile, omniLedgerOnboarded: '1' }, updated_at: new Date(Date.UTC(2026, 0, 1)).toISOString() } },
       suggestions: [{ id: 9101, text: 'Someone else entirely: more theremin.', handle: 'a_different_person', status: 'open', created_at: new Date().toISOString() }], media_status: [] },
@@ -1773,7 +1803,7 @@ async function runAccountFlow(browser, file) {
     await pageO.addInitScript(MOCK_SUPABASE_SDK
       + 'if(!localStorage.getItem("__mockDb"))localStorage.setItem("__mockDb", ' + JSON.stringify(JSON.stringify(ownerDb)) + ');'
       + 'if(!localStorage.getItem("omniLedgerHandle")){var __o=' + JSON.stringify(ownerLocal) + ';Object.keys(__o).forEach(function(k){localStorage.setItem(k,__o[k]);});}');
-    await pageO.goto('file://' + tmpPath);
+    await pageO.goto(appUrl(tmpPath));
     await waitForBoot(pageO);
     await settle(pageO);
     await pageO.click('#suggestBtn');
@@ -2291,7 +2321,7 @@ async function runSeedPickerFlow(browser, file) {
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   await settle(page);
   await page.click('#onboardSeed');
@@ -2354,7 +2384,7 @@ async function runFromScratchFlow(browser, file) {
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   await settle(page);
   await page.click('#onboardBlank');
@@ -2413,7 +2443,7 @@ async function runGoatPickerFlow(browser, file) {
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   await settle(page);
   await page.click('#onboardGoatPicker');
@@ -2449,7 +2479,7 @@ async function runCollectionFlow(browser, file) {
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   await settle(page);
   const gateVisible = await page.evaluate(() => {
@@ -2576,7 +2606,7 @@ async function runLegacyProfileFlow(browser, file) {
     localStorage.setItem('omniLedgerProfile', JSON.stringify(p));
     localStorage.setItem('omniLedgerOnboarded', '1');
   }, legacy);
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   await settle(page);
   await page.evaluate(() => document.querySelector('button[data-view="collection"]').click());
@@ -2615,7 +2645,7 @@ async function runRatingFlow(browser, file) {
     localStorage.setItem('omniLedgerProfile', JSON.stringify(p));
     localStorage.setItem('omniLedgerOnboarded', '1');
   }, legacy);
-  await pageA.goto('file://' + path.join(ROOT, file));
+  await pageA.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(pageA);
   await settle(pageA);
   const migrated = await pageA.evaluate(() => ({
@@ -2636,7 +2666,7 @@ async function runRatingFlow(browser, file) {
   pageB.on('pageerror', e => pageErrors.push(e.message));
   await pageB.route('**/supabase-js*/**', route => route.abort());
   await pageB.addInitScript(() => { localStorage.setItem('omniLedgerOnboarded', '1'); });
-  await pageB.goto('file://' + path.join(ROOT, file));
+  await pageB.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(pageB);
   await settle(pageB);
 
@@ -2829,7 +2859,7 @@ async function runRatingFlow(browser, file) {
 // and PK Sample profiles; nothing shows twice; the area runs soonest first; and ♡ moves a title
 // between the shared list and the area, saved in the profile.
 async function runContendersWatchlistFlow(browser, file) {
-  const full = 'file://' + path.join(ROOT, file);
+  const full = appUrl(path.join(ROOT, file));
   const open = async (startBtn) => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
     await page.route('**/supabase-js*/**', route => route.abort());
@@ -2868,6 +2898,13 @@ async function runContendersWatchlistFlow(browser, file) {
       check('PK Sample: every personal pick is in Your Watchlist', r.personal.every(id => r.mine.includes(id)));
       check('PK Sample: nothing in Your Watchlist is repeated in the shared list', !r.mine.some(id => r.shared.includes(id)));
       check('PK Sample: Your Watchlist runs soonest first', r.keys.every((k, i) => i === 0 || k >= r.keys[i - 1]), r.keys.join(','));
+      // Judged from the window text, not by the sorter's own keys, which the check above trusts: a year
+      // inside a note ("TBA (no release date set as of mid-2026)") once put an undated title first.
+      const undated = await page.evaluate(ids => ids.map(id => /^(TBA|Cancelled)/.test(contenders.find(c => c.id === id).window)), r.mine);
+      check('PK Sample: a title with no release date never comes before a dated one, whatever its note says',
+        undated.includes(true) && !undated.slice(undated.indexOf(true)).includes(false) &&
+        await page.evaluate(() => window.contenderView.windowSortKey('TBA (as of mid-2026)') === Infinity &&
+          window.contenderView.windowSortKey('2028 (delayed from 2027)') === window.contenderView.windowSortKey('2028')), JSON.stringify(undated));
       check('the Contenders header tile counts what this profile can see that is still to come', r.tile === r.upcoming);
       // ♡ on a shared card lifts it into the area and saves it; ♡ again puts it back.
       const pick = await page.evaluate(() => { const b = document.querySelector('#contenderGrid .contWatchBtn[aria-pressed="false"]'); return b && b.dataset.cid; });
@@ -2927,7 +2964,7 @@ async function runContendersWatchlistFlow(browser, file) {
 }
 
 async function runTabFiltersFlow(browser, file) {
-  const full = 'file://' + path.join(ROOT, file);
+  const full = appUrl(path.join(ROOT, file));
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
@@ -3979,7 +4016,7 @@ async function bootSample(browser, file, viewport) {
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   const gate = await page.evaluate(() => { const g = document.getElementById('onboardGate'); return !!g && !g.classList.contains('hidden'); });
   if (gate) { await page.click('#onboardSample'); await waitForBoot(page); }
@@ -4359,7 +4396,7 @@ async function runFranchiseFilterFlow(browser, file) {
   await page.close();
 
   // A bookmark restores the filter, box ticked.
-  const url = 'file://' + path.join(ROOT, file) + '?standalone=1';
+  const url = appUrl(path.join(ROOT, file)) + '?standalone=1';
   const page2 = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await page2.route('**/supabase-js*/**', route => route.abort());
   page2.on('pageerror', e => pageErrors.push(e.message));
@@ -4504,7 +4541,7 @@ async function runLanguageFilterFlow(browser, file) {
   check('Reset Filters clears the English chip too', (await shown()).n === baseline);
 
   // A shared link opens with the language filter on.
-  await page.goto('file://' + path.join(ROOT, file) + '?gx=English');
+  await page.goto(appUrl(path.join(ROOT, file)) + '?gx=English');
   await waitForBoot(page);
   const linked = await shown();
   check('a link with gx=English opens on everything first made in another language', linked.n === expect.other);
@@ -4522,7 +4559,7 @@ async function runLanguageFilterFlow(browser, file) {
 // last set back as one chip, and the Show count is remembered outright.
 async function runRestoreFiltersFlow(browser, file) {
   const { page, pageErrors } = await bootSample(browser, file);
-  const bare = 'file://' + path.join(ROOT, file);
+  const bare = appUrl(path.join(ROOT, file));
   const openFresh = async (url) => { await page.goto(url || bare); await waitForBoot(page); await firstCardId(page); };
   const saved = () => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('omniLedgerLastFilters')); } catch (e) { return null; } });
   const offerShown = () => page.evaluate(() => !!document.getElementById('restoreFilters'));
@@ -4757,19 +4794,8 @@ async function runOfflineFlow(browser, file) {
     /serviceWorker\.register\('sw\.js'\)/.test(html) && /\^https\?:\$/.test(html));
 
   // 2. A real service worker, over http.
-  const http = require('http');
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-  const server = http.createServer((req, res) => {
-    let u = decodeURIComponent(req.url.split('?')[0]);
-    if (u.endsWith('/')) u += 'index.html';
-    const f = path.join(ROOT, u);
-    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
-    fs.createReadStream(f).pipe(res);
-  });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const base = 'http://127.0.0.1:' + server.address().port + '/';
-  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  const base = appBase();
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, serviceWorkers: 'allow' });
   try {
     await ctx.route('**/supabase-js*/**', route => route.abort());
     await ctx.route('**/cdnjs.cloudflare.com/**', route => route.abort());
@@ -4799,7 +4825,6 @@ async function runOfflineFlow(browser, file) {
     if (pageErrors.length) pageErrors.forEach(e => console.log('     ' + e));
   } finally {
     await ctx.close();
-    server.close();
   }
 
   // 3. Cloud accounts while offline (mocked Supabase, as in runAccountFlow).
@@ -4812,8 +4837,14 @@ async function runOfflineFlow(browser, file) {
     const pageErrors = [];
     page.on('pageerror', e => pageErrors.push(e.message));
     await page.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+    // The app's own files are answered from disk, so the reload below still opens with the network cut
+    // (part 2 covers the service worker that does this for real).
+    await page.route(appBase() + '**', route => {
+      const f = servedFile(new URL(route.request().url()).pathname);
+      return f ? route.fulfill(f) : route.fulfill({ status: 404, body: '' });
+    });
     await page.addInitScript(MOCK_SUPABASE_SDK);
-    await page.goto('file://' + tmpPath);
+    await page.goto(appUrl(tmpPath));
     await waitForBoot(page);
     await signInAndSettle(page, 'OfflineUser', '#onboardSample');
     await firstCardId(page);
@@ -4864,7 +4895,7 @@ async function bootBlank(browser, file) {
   await page.route('**/supabase-js*/**', route => route.abort());
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  await page.goto('file://' + path.join(ROOT, file));
+  await page.goto(appUrl(path.join(ROOT, file)));
   await waitForBoot(page);
   const gate = await page.evaluate(() => { const g = document.getElementById('onboardGate'); return !!g && !g.classList.contains('hidden'); });
   if (gate) { await page.click('#onboardBlank'); await waitForBoot(page); }
@@ -5007,7 +5038,7 @@ async function runAccountIsolationFlow(browser, file) {
     t1.on('pageerror', e => errors.push(e.message));
     await t1.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await t1.addInitScript(MOCK_SUPABASE_SDK);
-    await t1.goto('file://' + tmpPath);
+    await t1.goto(appUrl(tmpPath));
     await waitForBoot(t1);
     await signInAndSettle(t1, 'AliceIso', '#onboardSample');
     await firstCardId(t1);
@@ -5025,7 +5056,7 @@ async function runAccountIsolationFlow(browser, file) {
     t2.on('pageerror', e => errors.push(e.message));
     await t2.addInitScript(MOCK_SUPABASE_SDK);
     await t2.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
-    await t2.goto('file://' + tmpPath);
+    await t2.goto(appUrl(tmpPath));
     await waitForBoot(t2);
     await settle(t2);
     check('a second tab of the SAME account opens normally, with no notice on either tab',
@@ -5110,7 +5141,7 @@ async function runAccountIsolationFlow(browser, file) {
       const pg = await ctxG.newPage();
       await pg.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
       await pg.addInitScript(MOCK_SUPABASE_SDK);
-      await pg.goto('file://' + tmpPath);
+      await pg.goto(appUrl(tmpPath));
       await waitForBoot(pg);
       return pg;
     };
@@ -5166,7 +5197,7 @@ async function runMergeFlow(browser, file) {
     page.on('pageerror', e => pageErrors.push(e.message));
     await page.route('**/supabase-js*/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await page.addInitScript(MOCK_SUPABASE_SDK);
-    await page.goto('file://' + tmpPath);
+    await page.goto(appUrl(tmpPath));
     await waitForBoot(page);
     await signInAndSettle(page, 'MergeUser', '#onboardSample');
     await firstCardId(page);
@@ -5238,14 +5269,14 @@ async function runMergeFlow(browser, file) {
     const tabErrors = [];
     const t1 = await ctxT.newPage();
     t1.on('pageerror', e => tabErrors.push(e.message));
-    await t1.goto('file://' + path.join(ROOT, file));
+    await t1.goto(appUrl(path.join(ROOT, file)));
     await waitForBoot(t1);
     const gate = await t1.evaluate(() => { const g = document.getElementById('onboardGate'); return !!g && !g.classList.contains('hidden'); });
     if (gate) { await t1.click('#onboardSample'); await waitForBoot(t1); }
     await firstCardId(t1);
     const t2 = await ctxT.newPage();
     t2.on('pageerror', e => tabErrors.push(e.message));
-    await t2.goto('file://' + path.join(ROOT, file));
+    await t2.goto(appUrl(path.join(ROOT, file)));
     await waitForBoot(t2);
     await firstCardId(t2);
     const pick = page => page.evaluate(() => Array.from(document.querySelectorAll('#grid .cardHead[data-id]')).map(h => h.dataset.id)
@@ -5661,6 +5692,7 @@ async function runFlow(browser, name, fn) {
   const executablePath = findChromium();
   const browser = await chromium.launch(executablePath ? { executablePath } : {});
   instrumentBrowser(browser);
+  await startAppServer();
   for (const t of TARGETS) {
     await runFlow(browser, t + ' — main walkthrough (onboarding, every view, filters, phone layout)', () => runFile(browser, t));
     await runFlow(browser, t + ' — cloud account flow (mocked Supabase)', () => runAccountFlow(browser, t));
@@ -5687,6 +5719,7 @@ async function runFlow(browser, name, fn) {
     await runFlow(browser, t + ' — taste engine (constructs per medium, reason lines, discovery surfaces)', () => runEngineFlow(browser, t));
   }
   await browser.close();
+  SERVER.close();
 
   if (ONLY.length && checksRun === 0) {
     console.log('\n--only matched no flow: ' + ONLY.join(', '));

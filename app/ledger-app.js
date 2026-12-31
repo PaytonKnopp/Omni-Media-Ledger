@@ -1556,13 +1556,15 @@ function parseWindowDate(window){
    the period it names -- a month ("November 2027") at its last day, a part of a year ("Late 2026",
    "Summer 2027") at the end of that part, a bare year at December 31 -- since that is the latest
    it can be and still be on time. So a dated title always comes before an undated one in the same
-   period, and anything with no year at all ("TBA") comes last. Only for sorting: nothing is ever
-   flagged or counted down from anything vaguer than an exact date. */
+   period, and anything with no year at all ("TBA") comes last. A note in parentheses is about the
+   window, not the window itself, so its year is ignored: "TBA (no release date set as of mid-2026)"
+   is still TBA. Only for sorting: nothing is ever flagged or counted down from anything vaguer than
+   an exact date. */
 var CONT_MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
 var CONT_PARTS={early:3,spring:5,mid:7,summer:8,late:11,fall:11,autumn:11,holiday:11,winter:11};
 function windowSortKey(window){
- var d=parseWindowDate(window);if(d)return d.getTime();
- var s=window||'';
+ var s=(window||'').replace(/\([^)]*\)/g,' ');
+ var d=parseWindowDate(s);if(d)return d.getTime();
  var mm=s.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December),? (\d{4})\b/);
  if(mm)return new Date(+mm[2],CONT_MONTHS.indexOf(mm[1].toLowerCase())+1,0).getTime();
  var pm=s.match(/\b(Early|Spring|Mid|Summer|Late|Fall|Autumn|Holiday|Winter)\b[\s-]*(\d{4})\b/i);
@@ -5044,7 +5046,7 @@ function handleProfileEditClick(btn){
    No longer surfaced in the header (it fell too far behind real changes to be worth showing), but
    kept here as the project's own record. Bump APP_VERSION and add a CHANGELOG entry whenever a
    change is worth remembering; cosmetic tweaks don't need a bump. */
-const APP_VERSION='1.58.0';
+const APP_VERSION='1.58.1';
 // CHANGELOG (the in-app version history) lives in data/changelog.js.
 
 /* ===== Suggestion box: shared Supabase table, visible to everyone =====
